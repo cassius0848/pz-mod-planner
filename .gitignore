@@ -1,0 +1,8 @@
+/cache/
+/exports/
+/snapshots/
+/research/*
+!/research/previous/
+/research/previous/*
+!/research/previous/pz-priority-harness.py
+__pycache__/

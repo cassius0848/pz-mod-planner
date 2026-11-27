@@ -1,0 +1,395 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>组合规划 · Project Zomboid</title><style>*{box-sizing:border-box}html{color-scheme:dark;background:#171c1a;color:#e5e8df;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}body{margin:0}header,main{max-width:1170px;margin:auto;padding:20px 28px}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #48524a}small{letter-spacing:.14em;color:#adbb9b}h1,h2,h3{margin:0 0 10px;line-height:1.35}h1{font-size:clamp(24px,4vw,38px)}h2{font-size:20px}h3{font-size:16px}section{background:#222924;border:1px solid #3c4840;border-radius:9px;padding:18px;margin-bottom:18px}p,.muted{color:#bac6b9}p{margin:8px 0 12px}button,input,select,textarea{font:inherit;color:inherit;background:#172019;border:1px solid #647369;border-radius:4px;padding:6px 9px}button,summary,select{cursor:pointer}button:hover,button:focus-visible{border-color:#d9eab5}button:disabled{opacity:.45;cursor:default}.primary{background:#c6db95;color:#182016;font-weight:bold}label{display:grid;gap:4px;color:#ced8c9;font-size:14px;min-width:0}.controls{display:flex;align-items:end;flex-wrap:wrap;gap:12px}.controls input{max-width:100%}textarea{height:40px}details{margin:14px 0}summary{color:#c6db95}.catalog{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);margin-top:14px;gap:14px}.scroll,aside{height:340px;overflow:auto;background:#19201b;border:1px solid #354137;border-radius:4px}aside{padding:14px;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid #354137}th{position:sticky;top:0;background:#2f3931}.mod{border:0;background:transparent;text-align:left;padding:0;color:#d9eab5}.mod[aria-pressed=true]{text-decoration:underline}.id{font:12px monospace;color:#a8b4a8;display:block;overflow-wrap:anywhere}.edge{border-left:3px solid #83b5a6;padding:5px 9px;margin:6px 0;background:#222c26}.edge.clashes,.warning{border-color:#e59877;color:#ffb79c}.edge small{display:block;letter-spacing:normal;overflow-wrap:anywhere}#status{margin-top:12px;font-weight:bold;color:#d0dfb6}#result ol,#result ul{max-height:340px;overflow:auto}.rule{margin:5px}.rule button{margin-left:8px}@media(max-width:760px){header,main{padding:12px}.catalog{grid-template-columns:1fr}aside{height:190px}section{padding:12px}}
+.endpoint{font-size:13px;padding:2px 5px}.endpoint:disabled{opacity:.9}.paths{white-space:pre-wrap;font:12px/1.6 monospace}</style></head>
+<body><header><div><small>PROJECT ZOMBOID</small><h1>模组组合规划器</h1></div><button id="demo">载入示例</button></header>
+<main><section><h2>模组库</h2><div class="controls"><label>目标游戏版本（请核对）<input id="version" value="41.78.16" placeholder="41.78.16"></label><label>添加模组文件夹<input type="file" id="folder" webkitdirectory multiple></label><label>读取已启用配置<input type="file" id="profile" accept=".txt"></label></div><p id="source">选择 Workshop 的 108600 目录或本地 mods 目录。可分次添加不同目录。default.txt 用于识别原有组合。</p><button id="clear">清空工作台</button></section>
+<section><h2>保留偏好与关系</h2><div class="controls"><label>查找名称或 ID<input id="search" type="search"></label><label>玩法替代组（每行至少启用一个 ID）<textarea id="groups" placeholder="VehiclePackA, VehiclePackB"></textarea></label></div>
+<details><summary>添加手动规则</summary><div class="controls"><label>模组 ID<input id="left" list="ids"></label><label>关系<select id="ruleType"><option value="clashes">与之互斥</option><option value="requires">需要</option><option value="after">在其后加载</option></select></label><label>目标 ID<input id="right" list="ids"></label><button id="addRule">添加规则</button></div><div id="manual"></div></details>
+<datalist id="ids"></datalist><div class="catalog"><div class="scroll"><table><thead><tr><th>模组 / 查看关系</th><th>保留设置</th></tr></thead><tbody id="mods"></tbody></table></div><aside><h3 id="focus">关系详情</h3><div id="edges">点击模组名称查看关系和证据。</div></aside></div></section>
+<section><h2>组合与加载顺序</h2><p>先满足必选、禁用、版本、依赖和互斥规则，再依次保留高、中、低优先级与原有模组，最后尽量少新增。声明之外的 Lua 和存档兼容性仍需进游戏验证。</p><div class="controls"><button class="primary" id="solve">计算组合</button><button id="export" disabled>导出 PZMM 配置</button><button id="save">保存规划工作台</button><label>恢复工作台<input id="restore" type="file" accept=".json"></label></div><div id="status" role="status"></div><div id="result"></div></section></main><script type="module">// Local, read-only planning over the supplied catalog. No file or network operations.
+function arrange(rows, selected) {
+  const pending = new Map([...selected].map(id => [id, new Set()]));
+  for (const r of rows) {
+    if (!selected.has(r.id)) continue;
+    for (const id of [...r.requires, ...r.after]) if (selected.has(id)) pending.get(r.id).add(id);
+    for (const id of r.before) if (selected.has(id)) pending.get(id).add(r.id);
+  }
+  const order = [], ready = [];
+  const next = new Map([...selected].map(id => [id, []]));
+  for (const [id, deps] of pending) for (const dep of deps) next.get(dep).push(id);
+  for (const r of rows) if (pending.get(r.id)?.size === 0) ready.push(r.id);
+  const rank = new Map(rows.map((r, i) => [r.id, i]));
+  while (ready.length) {
+    ready.sort((a, b) => rank.get(b) - rank.get(a));
+    const id = ready.pop();
+    order.push(id);
+    for (const child of next.get(id)) {
+      const deps = pending.get(child);
+      deps.delete(id);
+      if (!deps.size) ready.push(child);
+    }
+  }
+  if (order.length === selected.size) return {order};
+  let id = [...pending].find(([,deps]) => deps.size)[0];
+  const trail = [], seen = new Map();
+  while (!seen.has(id)) {
+    seen.set(id,trail.length); trail.push(id); id = pending.get(id).values().next().value;
+  }
+  return {cycle:trail.slice(seen.get(id))};
+}
+
+function plan(rows, choices = new Map(), groups = [], limit = 6000) {
+  const by = new Map(rows.map(r => [r.id,r]));
+  const pick = id => choices.get(id) || 'auto';
+  const priorities = ['high','medium','low'];
+  const wanted = rows.filter(r => r.on || priorities.includes(pick(r.id)) || pick(r.id)==='must');
+  const locked = [...choices].filter(([, level]) => level === 'must').map(([id]) => id);
+  let best, visits=0, cutoff=false, firstError='';
+  const end=performance.now()+900;
+  function compare(a,b) {
+    for(let i=0;i<a.length;i++) if(a[i]!==b[i]) return a[i]-b[i];
+    return 0;
+  }
+  function visit(blocked, extra) {
+    if (++visits>limit || performance.now()>end) {cutoff=true;return;}
+    const required=new Set([...locked,...extra]);
+    const excluded=new Map();
+    const unavailable=id=>!by.has(id)?'缺少 '+id:by.get(id).problem || (pick(id)==='off'?'手动禁用 '+id:blocked.has(id)?'与其他约束冲突：'+id:'');
+    for(const r of rows){const why=unavailable(r.id); if(why) excluded.set(r.id,why);}
+    let changed=true;
+    while(changed){
+      changed=false;
+      for(const r of rows) if(!excluded.has(r.id)){
+        const dep=r.requires.find(x=>!by.has(x)||excluded.has(x));
+        if(dep){excluded.set(r.id,'需要 '+dep+'（'+(excluded.get(dep)||'未安装')+'）');changed=true;}
+      }
+    }
+    for(const id of required) if(excluded.has(id)||!by.has(id)){firstError ||= id+'：'+(excluded.get(id)||'未安装');return;}
+    const selected=new Set();
+    const queue=[...wanted.filter(r=>!excluded.has(r.id)).map(r=>r.id),...extra];
+    for(let i=0;i<queue.length;i++){
+      const id=queue[i]; if(selected.has(id))continue;
+      selected.add(id);queue.push(...by.get(id).requires);
+    }
+    const score=[...priorities.map(p=>[...selected].filter(id=>pick(id)===p).length),
+      [...selected].filter(id=>by.get(id).on).length, -[...selected].filter(id=>!by.get(id).on).length];
+    // Upper bound for descendants: optional removals can reduce additions to zero.
+    // Alternative providers may add a previously absent dependency, but all eligible
+    // priority and active candidates already appear in selected.
+    if(best && compare([...score.slice(0,4),0],best.score)<0)return;
+    const group=groups.find(g=>!g.some(id=>selected.has(id)));
+    if(group){
+      const options=group.filter(id=>by.has(id)&&!excluded.has(id));
+      if(!options.length)firstError ||= '替代组没有可用候选：'+group.join(' / ');
+      for(const id of options){if(cutoff)break;visit(blocked,[...extra,id]);}
+      return;
+    }
+    let issue, reason;
+    for(const id of selected){
+      const other=by.get(id).clashes.find(x=>selected.has(x));
+      if(other){issue=[id,other];reason=id+' 与 '+other+' 声明互斥';break;}
+    }
+    let order;
+    if(!issue){const result=arrange(rows,selected);issue=result.cycle;order=result.order;
+      if(issue)reason='加载顺序成环：'+issue.join(' ↔ ');}
+    if(issue){
+      const removable=[...new Set(issue)].filter(id=>!required.has(id));
+      if(!removable.length){firstError ||= reason;return;}
+      const value=id=>({'high':3,'medium':2,'low':1}[pick(id)]||0)*2+Number(by.get(id).on);
+      for(const id of removable.sort((a,b)=>value(a)-value(b))){
+        if(cutoff)break;
+        visit(new Set([...blocked,id]),extra);
+      }
+      firstError ||= reason;return;
+    }
+    if(!best||compare(score,best.score)>0)best={order,score};
+  }
+  visit(new Set(),[]);
+  return {best,cutoff,visits,reason:best?'':firstError||'没有满足全部条件的组合'};
+}
+
+const splitIds = value => (value || '').split(/[,;]/).map(s=>s.trim().replace(/^\\+/, '')).filter(Boolean);
+function parseProfile(text) {
+  const block = key => text.match(new RegExp('\\b'+key+'\\s*\\{([^}]*)\\}', 'i'))?.[1] || '';
+  if(!/\bmods\s*\{/i.test(text)) throw Error('请选择带有 mods { ... } 段的 default.txt');
+  const values=(key,field)=>[...block(key).matchAll(new RegExp('^\\s*'+field+'\\s*=\\s*(.+?)\\s*,?\\s*$','gmi'))].map(m=>m[1].trim().replace(/^\\+/,''));
+  return {order:values('mods','mod'), maps:values('maps','map')};
+}
+function compare(a,b) {
+  const x=a.split('.').map(Number), y=b.split('.').map(Number);
+  for(let i=0;i<Math.max(x.length,y.length);i++){const d=(x[i]||0)-(y[i]||0); if(d)return d;}
+  return 0;
+}
+function makeRows(infos, active, version) {
+  if(!/^(41|42)(\.\d+)*$/.test(version)) throw Error('请输入游戏版本，例如 41.78.16 或 42.20.1');
+  const build=version.split('.')[0], entries=new Map(), result=new Map();
+  for(const file of infos) {
+    const parts=file.path.replaceAll('\\','/').split('/'); parts.pop();
+    const tail=parts.at(-1)||'';
+    const variant=/^(common|\d+(?:\.\d+)*)$/i.test(tail)?parts.pop():'';
+    const root=parts.join('/');
+    if(!entries.has(root))entries.set(root,[]);
+    const fields=new Map(file.text.split(/\r?\n/).map(line=>{
+      const at=line.indexOf('=');return at<0?['','']:[line.slice(0,at).trim().toLowerCase(),line.slice(at+1).trim()];
+    }));
+    const id=(fields.get('id')||'').replace(/^\\+/,'');
+    if(id && !/[\r\n]/.test(id)) entries.get(root).push({variant,fields,id,path:file.path});
+  }
+  for(const variants of entries.values()) {
+    const valid=variants.filter(x=>build==='41'?!x.variant:x.variant==='common'||(x.variant.split('.')[0]===build&&compare(x.variant,version)<=0));
+    const v=valid.sort((a,b)=>compare(b.variant==='common'?'0':b.variant,a.variant==='common'?'0':a.variant))[0] || variants[0];
+    if(!v)continue;
+    const f=v.fields, min=f.get('versionmin'),max=f.get('versionmax');
+    let problem=valid.length?'':'未找到适用版本目录';
+    if(min&&compare(version,min)<0)problem='需要游戏 '+min+' 或更高版本';
+    if(max&&compare(version.split('.').slice(0,max.split('.').length).join('.'),max)>0)problem='超出游戏版本上限 '+max;
+    const related = (...keys) => [...new Set(keys.flatMap(key => splitIds(f.get(key))))];
+    const row={id:v.id,name:f.get('name')||v.id,requires:splitIds(f.get('require')),clashes:related('incompatible','incompatiblemods'),after:related('loadmodafter','loadafter'),before:related('loadmodbefore','loadbefore'),source:v.path,problem,on:active.includes(v.id)};
+    if(result.has(v.id)){row.problem='同一 ID 有多份安装，需要确认实际来源';row.source=result.get(v.id).source+' / '+row.source;}
+    result.set(v.id,row);
+  }
+  return applyActive([...result.values()],active);
+}
+function applyActive(rows,active) {
+  const by=new Map(rows.map(r=>[r.id,{...r,on:false}]));
+  const order=new Set(active);
+  for(const id of order){
+    if(!by.has(id))by.set(id,{id,name:id,on:false,missing:true,problem:'未找到模组文件',requires:[],clashes:[],before:[],after:[],source:'配置档'});
+    by.get(id).on=true;
+  }
+  return [...order,...[...by.keys()].filter(id=>!order.has(id))].map(id=>by.get(id));
+}
+
+/** Index relative media paths only. An overlap is evidence of a possible override. */
+function mediaIndex(rows, paths) {
+  const owners=new Map(), byMod=new Map(), roots=new Map();
+  for(const r of rows){
+    if(r.problem||r.missing)continue;
+    const dir=r.source.replace(/\/[^/]+$/,'');
+    roots.set(dir,r.id);
+    if(/\/(?:42(?:\.\d+)*|common)$/i.test(dir))roots.set(dir.replace(/\/[^/]+$/,'/common'),r.id);
+  }
+  for(const path of paths){
+    const match=/^(.*)\/(media\/.+)$/i.exec(path);
+    if(!match)continue;
+    const id=roots.get(match[1]);if(!id)continue;
+    const key=match[2].toLowerCase();
+    if(!owners.has(key))owners.set(key,new Set());
+    owners.get(key).add(id);
+    if(!byMod.has(id))byMod.set(id,new Set());
+    byMod.get(id).add(key);
+  }
+  return id=>{
+    const matches=new Map();
+    for(const key of byMod.get(id)||[])for(const other of owners.get(key)){
+      if(other===id)continue;
+      if(!matches.has(other))matches.set(other,[]);
+      matches.get(other).push(key);
+    }
+    return matches;
+  };
+}
+
+const el = id => document.getElementById(id);
+const node = (tag, text, cls) => {
+  const n = document.createElement(tag);
+  if (text !== undefined) n.textContent = text;
+  if (cls) n.className = cls;
+  return n;
+};
+const levels = {auto:'跟随原配置',must:'必选',high:'高优先',medium:'中优先',low:'低优先',off:'禁用'};
+const relations = {requires:'需要',clashes:'互斥',before:'先于',after:'晚于'};
+const status = text => {el('status').textContent = text;};
+const empty = () => ({infos:[],paths:[],active:[],maps:[],rules:[],choices:[],groups:'',version:'41.78.16',label:'本地工作台',native:null,workshop:{}});
+let state=empty(), rows=[], evidence=[], focus='', solution=null, generation=0;
+let overlaps = () => new Map();
+function invalidate() {
+  solution=null; el('export').disabled=true; el('result').replaceChildren(); status('');
+}
+function rebuild() {
+  invalidate();
+  rows=[]; evidence=[];
+  try {
+    rows=state.native ? structuredClone(state.native) : makeRows(state.infos,state.active,state.version);
+    const known=new Set(rows.map(r=>r.id));
+    for(const [id,level] of state.choices){
+      if(level==='must'&&!known.has(id))rows.push({id,name:id,source:'已保存的必选偏好',on:false,missing:true,
+        problem:'当前扫描找不到必选模组',requires:[],clashes:[],before:[],after:[]});
+    }
+    const by=new Map(rows.map(r=>[r.id,r]));
+    for(const r of rows) for(const type of Object.keys(relations)) {
+      for(const to of r[type]) evidence.push({from:r.id,type,to,source:r.source});
+    }
+    for(const rule of state.rules) {
+      evidence.push({...rule,source:'手动规则'});
+      const r=by.get(rule.from);
+      if(r && !r[rule.type].includes(rule.to))r[rule.type].push(rule.to);
+    }
+  } catch(e){status(e.message);}
+  el('source').textContent=state.label+' · 已识别 '+rows.filter(r=>!r.missing).length+' 个模组 · 原配置 '+state.active.length+' 项 · '+rows.filter(r=>r.missing).length+' 项缺少文件';
+  overlaps=mediaIndex(rows,state.paths||[]);
+  el('version').value=state.version; el('version').disabled=!!state.native;
+  el('groups').value=state.groups;
+  el('ids').replaceChildren(...rows.map(r=>new Option(r.id,r.id)));
+  if(!rows.some(r=>r.id===focus))focus=rows[0]?.id||'';
+  renderRules();renderRows();renderEdges();
+}
+function renderRows() {
+  const q=el('search').value.toLowerCase(), choices=new Map(state.choices);
+  const out=document.createDocumentFragment();
+  for(const r of rows.filter(r=>(r.id+' '+r.name).toLowerCase().includes(q))) {
+    const tr=node('tr'), td=node('td'), title=node('button',r.name,'mod');
+    title.setAttribute('aria-pressed',String(focus===r.id));
+    title.onclick=()=>{focus=r.id;renderRows();renderEdges();};
+    td.append(title,node('span',r.id+(r.on?' · 原已启用':'')+(r.problem?' · '+r.problem:''),'id'));
+    const cell=node('td'), s=node('select');s.setAttribute('aria-label',r.id+' 保留设置');
+    for(const [key,label] of Object.entries(levels))s.add(new Option(label,key));
+    s.value=choices.get(r.id)||'auto';
+    s.onchange=()=>{const map=new Map(state.choices);map.set(r.id,s.value);state.choices=[...map];invalidate();};
+    cell.append(s);tr.append(td,cell);out.append(tr);
+  }
+  el('mods').replaceChildren(out);
+}
+function renderEdges() {
+  const r=rows.find(r=>r.id===focus), box=el('edges');box.replaceChildren();
+  el('focus').textContent=r?r.name+' · 关系':'关系详情';
+  if(!r){box.textContent='先读取模组目录或载入示例。';return;}
+  box.append(node('div',r.source,'id'));
+  if(r.problem)box.append(node('p',r.problem,'warning'));
+  const links=evidence.filter(e=>e.from===focus||e.to===focus);
+  if(!links.length)box.append(node('p','没有读到该模组的关系声明。'));
+  const jump=id=>{
+    const b=node('button',id,'endpoint');
+    b.disabled=id===focus||!rows.some(r=>r.id===id);
+    b.onclick=()=>{focus=id;renderRows();renderEdges();};
+    return b;
+  };
+  for(const e of links){
+    const card=node('div',undefined,'edge '+e.type);
+    card.append(jump(e.from),node('span',e.type==='clashes'?' ── 互斥 ── ':' ─ '+relations[e.type]+' → '),jump(e.to),node('small',e.source));box.append(card);
+  }
+  for(const [other,paths] of overlaps(focus)){
+    const group=node('details'),summary=node('summary',other+' · '+paths.length+' 条同名 media 文件');
+    group.append(summary,node('p','相同游戏路径可能发生覆盖。是否影响玩法需要测试。'),node('div',paths.join('\n'),'paths'));
+    box.append(group);
+  }
+}
+function renderRules(){
+  const box=el('manual');box.replaceChildren();
+  state.rules.forEach((r,i)=>{const line=node('div',r.from+' '+relations[r.type]+' '+r.to,'rule'),del=node('button','移除');del.onclick=()=>{state.rules.splice(i,1);rebuild();};line.append(del);box.append(line);});
+}
+el('addRule').onclick=()=>{
+  const from=el('left').value.trim(),to=el('right').value.trim(),type=el('ruleType').value;
+  if(!rows.some(r=>r.id===from)||!rows.some(r=>r.id===to)||from===to){status('请选择两个不同的模组 ID。');return;}
+  if(!state.rules.some(r=>r.from===from&&r.to===to&&r.type===type))state.rules.push({from,to,type});
+  focus=from;rebuild();
+};
+el('version').oninput=e=>{state.version=e.target.value.trim();rebuild();};
+el('search').oninput=renderRows;
+el('groups').oninput=e=>{state.groups=e.target.value;invalidate();};
+function reset(){generation++;state=empty();el('search').value='';}
+el('clear').onclick=()=>{if(!rows.length||confirm('清空当前工作台？已导出的文件仍可恢复。')){reset();rebuild();}};
+el('demo').onclick=()=>{
+  if(rows.length&&!confirm('用示例替换当前工作台？'))return;
+  reset();state.label='虚构示例';state.active=['Core','RoadA','RoadB'];
+  state.infos=['Core','RoadA','RoadB','Survival'].map((id,i)=>({path:'示例/mods/'+id+'/mod.info',text:'id='+id+'\nname='+['公共框架','公路车辆 A','公路车辆 B','生存扩展'][i]+(['','\nrequire=Core\nincompatible=RoadB','\nrequire=Core','\nrequire=Core'][i])}));
+  state.choices=[['RoadA','high'],['RoadB','low']];rebuild();
+};
+async function readInput(input,fn){
+  const files=Array.from(input.files), ticket=generation;input.value='';
+  if(!files.length)return;
+  try{await fn(files,()=>ticket===generation);}catch(e){status('读取失败 · '+e.message);}
+}
+el('folder').onchange=e=>readInput(e.target,async(files,current)=>{
+  const metas=files.filter(f=>f.name.toLowerCase()==='mod.info');
+  if(!metas.length)throw Error('目录内未找到 mod.info');
+  const infos=[];
+  for(const f of metas)infos.push({path:f.webkitRelativePath||f.name,text:await f.text()});
+  if(!current())return;
+  if(state.native||state.label==='虚构示例')reset();
+  const root=infos[0].path.split('/')[0];
+  const prefix=root+'/';
+  const repeated=state.infos.some(f=>f.path.startsWith(prefix));
+  let selectedRoot=root;
+  if(repeated){
+    const replace=confirm('工作台已有名为 '+root+' 的目录。确定会用本次扫描替换它；取消会作为另一份同名目录加入。');
+    if(replace){
+      state.infos=state.infos.filter(f=>!f.path.startsWith(prefix));
+      state.paths=(state.paths||[]).filter(p=>!p.startsWith(prefix));
+    }else{
+      for(let i=2;state.infos.some(f=>f.path.startsWith(selectedRoot+'/'));i++)selectedRoot=root+' ('+i+')';
+    }
+  }
+  const rebase=p=>selectedRoot+p.slice(root.length);
+  state.infos=state.infos.concat(infos.map(f=>({...f,path:rebase(f.path)})));
+  state.paths=(state.paths||[]).concat(files.map(f=>f.webkitRelativePath).filter(p=>/\/media\//i.test(p)).map(rebase));
+  state.label='本地模组目录';rebuild();
+});
+el('profile').onchange=e=>readInput(e.target,async([file],current)=>{
+  const p=parseProfile(await file.text());if(!current())return;
+  if(state.native||state.label==='虚构示例')reset();
+  state.active=[...new Set(p.order)];state.maps=p.maps;state.label='本地配置 · '+file.name;rebuild();
+});
+function omission(r,selected,choices) {
+  if(choices.get(r.id)==='off')return '手动禁用';
+  if(r.problem)return r.problem;
+  const missing=r.requires.filter(id=>!selected.has(id));
+  if(missing.length)return '需要 '+missing.join('、')+'，依赖未入选';
+  const conflict=rows.find(o=>selected.has(o.id)&&(o.clashes.includes(r.id)||r.clashes.includes(o.id)));
+  if(conflict)return '与已选 '+conflict.id+' 互斥';
+  if(r.on||['high','medium','low'].includes(choices.get(r.id))){
+    const cycle=arrange(rows,new Set([...selected,r.id])).cycle;
+    if(cycle)return '顺序成环 · '+cycle.join(' → ');
+    return '按组合优先级落选';
+  }
+  return '原未启用，也未被偏好或依赖要求';
+}
+el('solve').onclick=()=>{
+  invalidate();if(!rows.length){status('请先读取模组目录或载入示例。');return;}
+  const choices=new Map(state.choices), groups=state.groups.split(/\r?\n/).map(splitIds).filter(g=>g.length);
+  const res=plan(rows,choices,groups);
+  if(!res.best){status(res.cutoff?'搜索达到上限，尚未找到可行组合。':'条件无解 · '+res.reason);return;}
+  solution=res.best.order;const selected=new Set(solution);
+  const missing=rows.filter(r=>r.missing&&r.on&&choices.get(r.id)!=='off');
+  status((res.cutoff?'可行候选，搜索达到上限':'已找到当前规则下的最优组合')+' · 入选 '+solution.length+' 项 · 排除 '+(rows.length-solution.length)+' 项');
+  const box=el('result'), list=node('ol');solution.forEach(id=>list.append(node('li',id)));
+  box.append(node('h3','加载顺序'),list);
+  const skipped=node('ul');for(const r of rows)if(!selected.has(r.id))skipped.append(node('li',r.id+' · '+omission(r,selected,choices)));
+  if(skipped.childElementCount)box.append(node('h3','未启用及原因'),skipped);
+  if(missing.length)box.append(node('p','原配置有 '+missing.length+' 项找不到文件。补充目录或明确设为禁用后可导出。','warning'));
+  el('export').disabled=!!missing.length||!solution.length;
+};
+async function download(name,data){
+  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  try{
+    if(window.showSaveFilePicker){const handle=await window.showSaveFilePicker({suggestedName:name});const out=await handle.createWritable();await out.write(blob);await out.close();}
+    else {const a=node('a');a.download=name;a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}
+  }catch(e){if(e.name!=='AbortError')status('导出失败 · '+e.message);}
+}
+el('export').onclick=()=>{
+  if(!solution||el('export').disabled)return;
+  const enabled=new Set(solution),off=rows.map(r=>r.id).filter(id=>!enabled.has(id));
+  const order=[...solution],workshop={...state.workshop};
+  for(const r of rows){const item=r.source.match(/(?:^|[\\/])108600[\\/](\d+)[\\/]/);if(item)workshop[r.id]=item[1];}
+  download('pz-planned-profile.json',{name:'规划组合',kind:'zomboid',list:[...order.map(i=>'+'+i),...off.map(i=>'-'+i)].join('\n')+'\n',order,workshop,maps:state.maps});
+};
+el('save').onclick=()=>download('pz-planner-workspace.json',{format:'pz-planner-1',state});
+const strings=x=>Array.isArray(x)&&x.every(v=>typeof v==='string');
+function valid(s){
+  return s && typeof s.label==='string'&&typeof s.version==='string'&&typeof s.groups==='string'&&
+    (s.paths===undefined||strings(s.paths))&&strings(s.active)&&strings(s.maps)&&Array.isArray(s.infos)&&s.infos.every(f=>typeof f?.path==='string'&&typeof f.text==='string')&&
+    Array.isArray(s.choices)&&s.choices.every(p=>Array.isArray(p)&&typeof p[0]==='string'&&Object.hasOwn(levels,p[1]))&&
+    Array.isArray(s.rules)&&s.rules.every(r=>typeof r?.from==='string'&&typeof r.to==='string'&&Object.hasOwn(relations,r.type))&&
+    (s.native===null||Array.isArray(s.native)&&s.native.every(r=>typeof r?.id==='string'&&typeof r.name==='string'&&typeof r.source==='string'&&Object.keys(relations).every(k=>strings(r[k]))))&&
+    s.workshop&&typeof s.workshop==='object'&&!Array.isArray(s.workshop);
+}
+el('restore').onchange=e=>readInput(e.target,async([f],current)=>{
+  const data=JSON.parse(await f.text());if(data.format!=='pz-planner-1'||!valid(data.state))throw Error('工作台格式无效');
+  if(current()){reset();state=data.state;rebuild();}
+});
+if(window.parent!==window)window.addEventListener('message',e=>{
+  if(e.source!==window.parent||e.origin!==location.origin||e.data?.type!=='pz-planner-library')return;
+  if(valid(e.data.state)){reset();state=e.data.state;rebuild();}
+});
+rebuild();
+</script></body></html>

@@ -1,0 +1,11 @@
+# 1.5.1
+- PZMM has a new maintainer: byDGV takes over from Luke (SEVNC3), who made it. Your profiles, mods and settings stay exactly as they are.
+- Updates, the GitHub link and bug reports now go to github.com/dgv-sudo/pz-mod-manager. The Discord link goes to the Viewpoint Zomboid Community. The Ko-fi link is gone.
+
+# 1.5.0
+- Thanks to yustin and Mittens The Feared for recent ideas and bug reports.
+- New group makes a group of just the mods you picked, instead of taking every mod below them. Right-click a mod for Add to group, and click a selected mod again to deselect it. Thanks Yagoyuki on Discord.
+- Sorted by name, size or date, each mod shows a coloured tag with its group, and Filters has a Group filter. The column header lines up properly now too. Thanks Yagoyuki on Discord.
+- Dragging a mod near the top or bottom of the list scrolls it, since the mouse wheel doesn't work while dragging. Thanks Yagoyuki on Discord.
+- Unsubscribed from a mod but Steam hasn't deleted it yet? It shows Unsubscribed now, and Remove deletes it. PZMM checks with Steam first and never deletes a mod you're still subscribed to.
+- Copy diagnostics logs how your list loads, so if groups ever go missing after an update, send it before launching the game.
