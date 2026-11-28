@@ -6,6 +6,7 @@ import {fileURLToPath} from 'node:url';
 import {plan,arrange,analyzeDependencies} from '../static/planner/engine.mjs';
 import {parseProfile,makeRows} from '../static/planner/catalog.mjs';
 import {mediaIndex,summarizeSemanticOverlaps} from '../static/planner/overlaps.mjs';
+import {classifyModCatalog,MOD_CATEGORIES} from '../static/planner/categories.mjs';
 import {runPreflightCheck,analyzeCrashLogText,createPortableBisect} from '../static/planner/preflight.mjs';
 import {makeAtlas} from '../static/planner/atlas-data.mjs';
 
@@ -33,11 +34,52 @@ const clashRows=[row('Core'),row('A',{requires:['Core'],clashes:['B']}),row('B',
 const blockedSolve=plan(clashRows,new Map([['A','must'],['B','must']]));
 assert.equal(blockedSolve.best,undefined);
 assert.ok(blockedSolve.previewOrder?.length >= 2);
-const blockedAtlas=makeAtlas(clashRows,[{from:'A',type:'clashes',to:'B'}],()=>new Map(),null,blockedSolve);
+const blockedAtlas=makeAtlas(clashRows,[{from:'A',type:'clashes',to:'B'}],()=>new Map(),null,blockedSolve,[['A','must'],['B','must']]);
 assert.equal(blockedAtlas.healthy,false);
 assert.ok(blockedAtlas.blockedIds.size > 0);
 assert.ok(blockedAtlas.conflictNodes.includes('A') && blockedAtlas.conflictNodes.includes('B'));
 assert.ok(!blockedAtlas.conflictNodes.includes('Core'), 'unrelated base mod must be excluded from conflict-only view');
+
+// Test squeezed-out rival & order-sensitive latent conflict detection
+const latentRows=[
+  row('Core',{on:true}),
+  row('CarA',{on:true,requires:['Core'],clashes:['CarB'],name:'重型卡车包'}),
+  row('CarB',{on:true,requires:['Core'],name:'复古跑车包'}),
+  row('SafeMod',{on:true,name:'纯净种田扩展'}),
+  row('AnimA',{on:true,name:'人物模型包'}),
+  row('AnimB',{on:true,name:'战术动作包'})
+];
+const latentIdx=mediaIndex(latentRows,['mods/AnimA/media/anims_x/idle.anim','mods/AnimB/media/anims_x/idle.anim']);
+const latentSolve=plan(latentRows,new Map([['CarA','high'],['CarB','low']]));
+const latentAtlas=makeAtlas(latentRows,[{from:'CarA',type:'clashes',to:'CarB'}],latentIdx,latentSolve.best.order,latentSolve,[['CarA','high'],['CarB','low']]);
+assert.equal(latentAtlas.hardConflicts.length,1);
+assert.equal(latentAtlas.hardConflicts[0].squeezedOut,true);
+assert.equal(latentAtlas.orderConflicts.length,1);
+assert.ok(!latentAtlas.conflictNodes.includes('SafeMod'), 'healthy unrelated mod must never appear in conflict view');
+
+// Test 9-category functional classifier
+const catSample=[
+  row('TsarsLib',{name:'TsarsLib Framework'}),
+  row('RavenCreek',{name:'Raven Creek Map'}),
+  row('AutotsarBus',{name:'Autotsar Tuning Bus'}),
+  row('BritaWeapon',{name:'Brita Weapon Pack'}),
+  row('SpongieCloth',{name:'Spongie Clothing'}),
+  row('BetterUI',{name:'Equipment UI HUD'}),
+  row('TrueMusic',{name:'True Music Radio'}),
+  row('ModCN',{name:'简体中文汉化补丁'}),
+  row('MoreFarming',{name:'高级农业生存配方'})
+];
+const catMap=classifyModCatalog(catSample,()=>new Map());
+assert.equal(MOD_CATEGORIES.length,9);
+assert.equal(catMap.get('TsarsLib'),'framework');
+assert.equal(catMap.get('RavenCreek'),'map');
+assert.equal(catMap.get('AutotsarBus'),'vehicle');
+assert.equal(catMap.get('BritaWeapon'),'weapon');
+assert.equal(catMap.get('SpongieCloth'),'character');
+assert.equal(catMap.get('BetterUI'),'ui');
+assert.equal(catMap.get('TrueMusic'),'visual_audio');
+assert.equal(catMap.get('ModCN'),'patch_lang');
+assert.equal(catMap.get('MoreFarming'),'gameplay');
 
 // Test semantic conflict down-projection (skeleton / animation override recommendation)
 const semRows=[

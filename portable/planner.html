@@ -11,27 +11,34 @@
 small,.stage-caption,.crumb{font-size:11px;font-weight:500;color:var(--meta)}.topbar{min-height:44px;display:flex;align-items:center;flex-wrap:wrap;border-bottom:1px solid var(--line);background:var(--hud);padding:4px 16px;gap:14px}.brand{font-size:13px;font-weight:600;color:#f1f5f9}.slash{color:var(--meta);padding:0 6px}#context{font-weight:400;font-size:12px;color:#94a3b8}.mark{display:inline-grid;place-items:center;width:18px;height:18px;border:1px solid #44516a;color:#38bdf8;margin-right:6px;line-height:1}
 .scope-tabs{display:flex;border:1px solid var(--line);background:#050608}.scope-tabs button{border:0;padding:5px 12px;font-size:12px;color:#94a3b8;background:transparent}.scope-tabs button.active{background:#16202e;color:#f8fafc;box-shadow:inset 0 -2px 0 var(--cyan)}
 .meters{display:flex;align-items:center;margin-left:auto;gap:2px}.meters>span{display:flex;align-items:center;gap:7px;border-left:1px solid var(--line);padding:4px 12px}.meters b{font-size:16px;font-weight:600;font-variant-numeric:tabular-nums}.has-alert{color:var(--red)}.close-blueprint{margin-left:8px;border:1px solid #334155;background:#111827;color:#f1f5f9;font-size:12px;padding:5px 12px}
-.blueprint-grid{height:calc(100% - 45px);min-height:0;display:grid;grid-template-columns:280px minmax(0,1fr) 330px;background:var(--void)}
-.conflict-sidebar,.inspector-pane{background:var(--hud);display:flex;flex-direction:column;min-height:0;overflow:hidden}.conflict-sidebar{border-right:1px solid var(--line)}.inspector-pane{border-left:1px solid var(--line)}
-.conflict-sidebar>header,.inspector-pane>header{min-height:36px;padding:0 14px;border-bottom:1px solid var(--line);display:flex;align-items:center;justify-content:space-between;background:#0d1117}
-.conflict-nav-list{padding:10px;overflow:auto;display:grid;gap:6px;align-content:start}.nav-group-title{font-size:11px;font-weight:600;padding:6px 4px 2px;color:#cbd5e1}.nav-group-title.hard{color:#fda4af}.nav-group-title.over{color:#fcd34d}
-.nav-item{display:block;width:100%;text-align:left;padding:8px 10px;border:1px solid var(--line);background:#07090d;border-left:3px solid #475569}.nav-item.hard{border-left-color:var(--red)}.nav-item.over{border-left-color:var(--amber)}.nav-item.active{background:#131b26;border-color:#64748b}
-.nav-item strong{display:block;font-size:12px;color:#f1f5f9;margin-bottom:2px;overflow-wrap:anywhere}.nav-item small{display:block;font-size:11px;color:#94a3b8;line-height:1.35}
-.nav-empty-ok{padding:12px;border:1px solid #064e3b;background:#041f18;color:#a7f3d0;font-size:12px}.nav-empty-ok strong{display:block;margin-bottom:4px;color:#34d399}.nav-empty-ok p{margin:0;color:#a7f3d0;font-size:12px}
-.stage{position:relative;isolation:isolate;overflow:hidden;background-color:var(--void);background-image:radial-gradient(#25304155 .8px,transparent .9px);background-size:24px 24px}.stage>canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}.stage>canvas.drag{cursor:grabbing}.stage>canvas.probing{cursor:pointer}
-.spine-guide{position:absolute;top:12px;left:16px;right:16px;text-align:center;z-index:2;font-size:11px;color:#94a3b8;background:#0a0c10cc;border:1px solid var(--line);padding:4px 10px}
-.annotations-layer{position:absolute;inset:0;pointer-events:none;overflow:hidden}
-.spine-node-label,.arc-badge{position:absolute;pointer-events:auto;transform:translateY(-50%);white-space:nowrap;font-size:12px;line-height:1.3;padding:3px 9px;border:1px solid #263140;background:#0a0e14f2;color:#e2e8f0;max-width:44%;overflow:hidden;text-overflow:ellipsis}
-.spine-node-label.has-hard{border-color:#9f1239;color:#ffe4e6}.spine-node-label.has-over{border-color:#92400e;color:#fef3c7}.spine-node-label.selected{border-color:var(--cyan);background:#112233;color:#fff;font-weight:600}.spine-node-label.dimmed{opacity:.25}
-.arc-badge{transform:translate(-50%,-50%);font-size:11px;padding:2px 7px;border-radius:2px}.arc-badge.hard{border-color:var(--red);background:#280810f2;color:#fecdd3}.arc-badge.over{border-color:var(--amber);background:#271705f2;color:#fde68a}.arc-badge.dep{border-color:var(--cyan);background:#071d29f2;color:#bae6fd}.arc-badge.selected{outline:1px solid #fff}
-.legend,.viewport-controls{position:absolute;bottom:14px;display:flex;align-items:center;background:#0a0c10eb;border:1px solid var(--line);color:#cbd5e1;font-size:11px;z-index:2}.legend{left:16px;gap:14px;padding:5px 12px;flex-wrap:wrap}.dot-key{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:-1px}.dot-key.red{background:var(--red)}.dot-key.amber{background:var(--amber)}.dot-key.cyan{background:var(--cyan)}
-.viewport-controls{right:16px}.viewport-controls button{border:0;padding:4px 9px;font-size:13px}.viewport-controls output{min-width:44px;text-align:center;font-size:11px}.viewport-controls #fit{border-left:1px solid var(--line);font-size:11px}
-#no-graph{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:#cbd5e1;font-size:13px;white-space:pre-line;background:#0a0c10;border:1px solid var(--line);padding:16px 22px;pointer-events:none}
-#probe-content{padding:14px;overflow:auto;overflow-wrap:anywhere}#probe-content h2{font-size:15px;font-weight:600;margin:0 0 8px;color:#f8fafc}#probe-content p{font-size:12px;line-height:1.55;color:#cbd5e1;margin:6px 0}#probe-content h3{margin:16px 0 6px;font-size:11px;font-weight:600;color:#94a3b8}
-.badge{display:inline-block;font-size:11px;border:1px solid var(--line);padding:2px 6px;margin-bottom:4px;color:#cbd5e1}.badge.over{border-color:#92400e;color:#fcd34d;background:#271705}.badge.conf{border-color:#9f1239;color:#fda4af;background:#280810}.badge.ok{border-color:#065f46;color:#6ee7b7;background:#041f18}
-.probe-row{display:block;font-size:12px;text-align:left;width:100%;padding:7px 10px;margin:5px 0;border:1px solid var(--line);background:#07090d;overflow-wrap:anywhere}.paths,.file-entry{white-space:pre-wrap;font-size:11px;color:#b5c2d0;overflow-wrap:anywhere}.file-entry{margin:5px 0;padding-left:7px;border-left:2px solid var(--amber)}
+.conflict-board{height:calc(100% - 45px);overflow:auto;padding:22px clamp(16px,3vw,42px);background-color:var(--void);background-image:radial-gradient(#25304145 .8px,transparent .9px);background-size:24px 24px}
+.conflict-section{max-width:1160px;margin:0 auto 28px}.conflict-sec-title{font-size:15px;font-weight:600;margin:0 0 6px;padding-bottom:6px;border-bottom:1px solid var(--line)}.conflict-sec-title.hard{color:#fda4af}.conflict-sec-title.over{color:#fcd34d}
+.conflict-sec-desc{font-size:12px;color:#94a3b8;margin:0 0 14px;line-height:1.5}
+.conflict-pair-wrap{margin-bottom:14px;border:1px solid var(--line);background:var(--hud)}
+.conflict-pair-card{display:grid;grid-template-columns:minmax(0,1fr) 230px minmax(0,1fr);align-items:stretch;border:1px solid var(--line);background:var(--hud);margin-bottom:12px}
+.conflict-pair-wrap .conflict-pair-card{border:0;margin-bottom:0}
+.conflict-pair-card.hard{border-left:3px solid var(--red)}.conflict-pair-card.over{border-left:3px solid var(--amber)}
+.pair-mod-box{padding:12px 14px;display:flex;flex-direction:column;gap:5px;background:#080b10}.pair-mod-box.winner{background:#091512;box-shadow:inset 0 0 0 1px #065f4670}.pair-mod-box.dropped{opacity:.82}
+.pair-mod-top{display:flex;align-items:center;justify-content:space-between;gap:8px}.pair-rank{font-size:11px;color:#64748b}
+.pair-mod-name{border:0;background:transparent;padding:0;text-align:left;font-size:14px;font-weight:600;color:#f8fafc;overflow-wrap:anywhere}.pair-mod-name:hover:not(:disabled){color:var(--cyan);text-decoration:underline}
+.pair-mod-id{font-size:11px;color:#64748b;overflow-wrap:anywhere}.pair-mod-status{font-size:12px;color:#cbd5e1;margin-top:2px}
+.pair-mod-actions{display:flex;flex-wrap:wrap;gap:6px;margin-top:auto;padding-top:6px}
+.pair-btn{font-size:12px;padding:5px 10px;border:1px solid #334155;background:#0f172a;color:#e2e8f0}.pair-btn.primary{border-color:#10b981;background:#063225;color:#6ee7b7;font-weight:600}.pair-btn.primary:hover{background:#0b4634;color:#fff}
+.pair-bridge{display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:10px 12px;border-inline:1px solid var(--line);background:#050608;gap:5px}
+.bridge-tag{font-size:11px;font-weight:600;padding:2px 7px;border:1px solid var(--line)}.bridge-tag.hard{color:#fecdd3;border-color:#9f1239;background:#280810}.bridge-tag.over{color:#fde68a;border-color:#92400e;background:#271705}
+.bridge-line{font-size:12px;letter-spacing:.04em;font-weight:600}.bridge-line.hard{color:var(--red)}.bridge-line.over{color:var(--amber)}
+.pair-bridge small{font-size:11px;line-height:1.4;color:#94a3b8}
+.pair-files-drawer{border-top:1px solid var(--line);padding:6px 14px!important;background:#06080c}.pair-files-drawer>summary{font-size:11px;color:#94a3b8;margin:2px 0}
+.zero-conflict-box{max-width:620px;margin:64px auto;padding:24px;border:1px solid #065f46;background:#041f18;text-align:center}.zero-conflict-box strong{display:block;font-size:16px;color:#34d399;margin-bottom:8px}.zero-conflict-box p{margin:0;font-size:13px;color:#a7f3d0}
+.paths,.file-entry{white-space:pre-wrap;font-size:11px;color:#b5c2d0;overflow-wrap:anywhere}.file-entry{margin:6px 0;padding-left:8px;border-left:2px solid var(--amber);max-height:160px;overflow:auto}
+.cat-badge{display:inline-flex;align-items:center;gap:5px;padding:2px 8px;border-radius:4px;font-size:12px;font-weight:600;line-height:1.25;white-space:nowrap;color:var(--cat-fg);background:var(--cat-bg);border:1px solid var(--cat-bd);vertical-align:middle}
+.cat-badge.compact{padding:1px 6px;font-size:11px;gap:4px;font-weight:550}.cat-badge svg{flex:none;display:block}
+.mod-title-line{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-bottom:2px}
+.cat-group-row td{background:#f1f4f1;padding:0!important;border-bottom:1px solid #dce2dc}
+.cat-group-toggle{display:flex;align-items:center;gap:8px;width:100%;border:0!important;border-radius:0!important;background:transparent!important;padding:7px 14px!important;text-align:left}
+.cat-group-toggle:hover{background:#e7ece8!important}.cat-caret{font-size:12px;color:var(--muted);width:12px}.cat-group-meta{margin-left:auto;font-size:12px;color:var(--muted);font-weight:500}
 dialog{color:var(--ink);background:var(--hud);border:1px solid #415064;width:min(850px,94vw);max-height:86dvh;padding:0}dialog::backdrop{background:#020305bf}.dialog-head{position:sticky;top:0;z-index:2;background:var(--hud);border-bottom:1px solid var(--line);padding:12px 18px}h2,h3{font-weight:400}.dialog-head h2{font-size:18px;margin:0}dialog section{padding:14px 18px;border-bottom:1px solid var(--line)}dialog h3{margin:0 0 10px;font-size:14px}dialog p,#source,.id{color:#94a3b8;font-size:11px}.controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.controls label{display:grid;gap:3px;font-size:11px}.controls input,.controls textarea,.controls select,.catalog select{border:1px solid #344255;background:#07090d;color:var(--ink);padding:5px;max-width:100%}input[type=file]{width:190px}summary{color:#adc1d5;margin:10px 0}.catalog{display:grid;grid-template-columns:1.2fr 1fr;gap:12px}.catalog>*{max-height:340px;overflow:auto;border:1px solid var(--line);padding:8px}.catalog table{border-collapse:collapse;width:100%;text-align:left}.catalog th,.catalog td{padding:4px;border-bottom:1px solid var(--line);font-size:11px}.mod,.endpoint{padding:2px 4px}.id{display:block;overflow-wrap:anywhere}.edge{margin:5px 0}.edge small{display:block}.warning{color:var(--amber)}#result ol,#result ul{max-height:29vh;overflow:auto}#report #status{padding-bottom:10px}.rule button{margin-left:8px}
-@media(max-width:960px){.blueprint-grid{grid-template-columns:1fr;grid-template-rows:150px minmax(260px,1fr) 220px}.conflict-sidebar{border-right:0;border-bottom:1px solid var(--line)}.inspector-pane{border-left:0;border-top:1px solid var(--line)}.legend{display:none}}
+@media(max-width:820px){.conflict-pair-card{grid-template-columns:1fr}.pair-bridge{border-inline:0;border-block:1px solid var(--line)}}
 /* The planning surface uses native controls and a reading-oriented layout. */
 body{background:#f4f5f2}
 .planner-home,.plan-dialog{--text:#202c27;--muted:#5c6961;--border:#c9d0ca;--accent:#215d48;color:var(--text);color-scheme:light;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
@@ -91,7 +98,7 @@ body{background:#f4f5f2}
 </style>
 </head>
 <body><main class="planner-home">
-<header class="plan-header"><div><h1>模组声明式环境与组合规划器</h1><p>把确定性留给算法，把容错率留给文件系统，把一键开玩留给玩家。</p></div><div class="header-actions"><button id="graph-open" disabled>查看主干与冲突图谱</button><button id="workspace-options">工作台选项</button></div></header>
+<header class="plan-header"><div><h1>模组声明式环境与组合规划器</h1><p>把确定性留给算法，把容错率留给文件系统，把一键开玩留给玩家。</p></div><div class="header-actions"><button id="graph-open" disabled>查看冲突模组关系</button><button id="workspace-options">工作台选项</button></div></header>
 <section class="imports" aria-label="配置隔离与模组来源">
 <label class="version">配置流派 <select id="portable-profile" aria-label="隔离配置流派"><option value="默认玩法">默认玩法</option><option value="原版画质增强">原版画质增强</option><option value="魔改爽玩">魔改爽玩</option></select></label>
 <button id="profile-new" title="新建独立配置流派">＋ 新建流派</button>
@@ -132,8 +139,8 @@ body{background:#f4f5f2}
 </div></details>
 </div>
 <div class="plan-columns"><section class="library panel" aria-labelledby="library-title">
-<header><h2 id="library-title">模组列表</h2><span id="library-count"></span></header>
-<div class="tools"><input type="search" id="search" aria-label="查找模组" placeholder="查找名称或 Mod ID"><label>显示 <select id="filter"><option value="all">全部模组</option><option value="in">入选</option><option value="out">未入选</option><option value="changed">与原配置有变化</option></select></label></div>
+<header><h2 id="library-title">已下载模组（按功能大类排列）</h2><span id="library-count"></span></header>
+<div class="tools"><input type="search" id="search" aria-label="查找模组" placeholder="查找名称或 Mod ID"><label>大类 <select id="cat-filter"><option value="all">全部功能大类</option></select></label><label>状态 <select id="filter"><option value="all">全部模组</option><option value="in">已启用</option><option value="out">未启用</option><option value="changed">与原配置有变化</option></select></label></div>
 <div class="list-scroll"><table><thead><tr><th>模组</th><th>保留偏好</th><th>规划结果</th></tr></thead><tbody id="mods"></tbody></table><div id="empty-list"><p>选择 Steam 的 108600 目录或本地 mods 目录，开始规划。</p><button id="demo">试用车辆互斥示例</button></div><p id="no-match" hidden>没有符合筛选条件的模组。</p></div>
 <details id="advanced"><summary>玩法要求与手动规则</summary><label>每行至少启用一个模组 ID，多个候选用逗号分隔<textarea id="groups" placeholder="VehiclePackA, VehiclePackB"></textarea></label><details><summary>添加手动规则</summary><div class="controls"><label>模组 ID<input id="left" list="ids"></label><label>关系<select id="ruleType"><option value="clashes">与之互斥</option><option value="requires">需要</option><option value="after">在其后加载</option></select></label><label>目标 ID<input id="right" list="ids"></label><button id="addRule">添加规则</button></div><div id="manual"></div></details><datalist id="ids"></datalist></details>
 </section>
@@ -141,48 +148,20 @@ body{background:#f4f5f2}
 <p id="status" role="status"></p><div id="result"></div><footer><button class="primary-pick" id="export" disabled>导出 PZMM 配置</button></footer></section></div></main>
 <dialog id="settings" class="plan-dialog"><div class="dialog-head"><h2>工作台选项</h2><button data-close aria-label="关闭选项">×</button></div><div class="option-list"><button id="save">保存工作台</button><label class="pick">恢复工作台<input id="restore" type="file" accept=".json"></label><button id="small-demo">载入车辆示例</button><button id="atlas-demo">载入大型示例</button><button id="clear">清空工作台</button></div></dialog>
 <dialog id="relation" class="plan-dialog"><div class="dialog-head"><h2 id="focus">关系详情</h2><button data-close aria-label="关闭详情">×</button></div><div id="edges"></div></dialog>
-<dialog id="graph-view" aria-label="模组冲突与覆盖关系蓝图"><header class="topbar">
-  <div class="brand"><span class="mark" aria-hidden="true">⌁</span> 模组冲突与覆盖检查器 <span class="slash">·</span> <span id="context"></span></div>
-  <div class="scope-tabs" role="group" aria-label="显示范围">
-    <button id="scope-conflict" class="active">仅看冲突与覆盖</button>
-    <button id="scope-active">全部启用模组</button>
+<dialog id="graph-view" aria-label="模组冲突关系视图"><header class="topbar">
+  <div class="brand"><span class="mark" aria-hidden="true">⌁</span> 冲突模组关系视图 <span class="slash">·</span> <span id="context"></span></div>
+  <div class="scope-tabs" role="group" aria-label="冲突类型筛选">
+    <button id="scope-all" class="active">全部冲突关系</button>
+    <button id="scope-hard">硬互斥与缺前置</button>
+    <button id="scope-order">顺序敏感覆盖</button>
   </div>
   <div class="meters" aria-label="冲突统计">
-    <span title="必须解决的互斥、缺前置或死锁"><small>阻断冲突</small><b id="m-hard" class="has-alert">0</b></span>
-    <span title="修改了相同功能文件的启用模组对"><small>功能覆盖</small><b id="m-override">0</b></span>
-    <span title="当前方案已启用的模组总数"><small>启用模组</small><b id="m-active">0</b></span>
-    <button id="close-graph" class="close-blueprint">返回规划列表 ×</button>
+    <span title="不能共存的互斥或缺少前置"><small>硬冲突</small><b id="m-hard" class="has-alert">0</b></span>
+    <span title="修改同一功能文件、先后顺序决定谁生效的关系"><small>顺序覆盖</small><b id="m-override">0</b></span>
+    <button id="close-graph" class="close-blueprint">返回主界面 ×</button>
   </div>
 </header>
-<div class="blueprint-grid">
-  <aside class="conflict-sidebar" aria-label="冲突与覆盖清单">
-    <header><small>问题与覆盖导航（点击定位）</small><span id="conflict-summary-count">0 项</span></header>
-    <div id="conflict-nav-list" class="conflict-nav-list"></div>
-  </aside>
-  <section class="stage relative overflow-hidden" aria-labelledby="graph-title">
-    <div class="spine-guide pointer-events-none">
-      <span id="graph-title">▲ 上方先加载（基础框架） ── 直线顺序即为加载次序 ── ▼ 下方后加载（同名文件优先生效）</span>
-    </div>
-    <canvas id="graph" tabindex="0" aria-label="模组冲突关系图。滚轮上下平移或缩放，点击节点或冲突连线查看解决方案。"></canvas>
-    <div id="annotations" class="annotations-layer"></div>
-    <div id="no-graph" hidden></div>
-    <div class="legend pointer-events-none">
-      <span><i class="dot-key red"></i>红色左弧：互斥 / 缺前置（阻断）</span>
-      <span><i class="dot-key amber"></i>橙色右弧：同改功能（箭头指向生效方）</span>
-      <span><i class="dot-key cyan"></i>青线：选中模组的前置依赖</span>
-    </div>
-    <div class="viewport-controls">
-      <button id="zoom-out" aria-label="缩小" title="缩小">−</button>
-      <output id="zoom">100%</output>
-      <button id="zoom-in" aria-label="放大" title="放大">+</button>
-      <button id="fit" title="复位视图" aria-label="复位视图">复位</button>
-    </div>
-  </section>
-  <aside id="inspector" class="inspector-pane" aria-label="冲突详情与一键处理">
-    <header><small>冲突原因与一键裁决</small></header>
-    <div id="probe-content"></div>
-  </aside>
-</div></dialog>
+<div id="conflict-board" class="conflict-board"></div></dialog>
 <script type="module">// Local, read-only planning over the supplied catalog. No file or network operations.
 function arrange(rows, selected, options = {}) {
   const pending = new Map([...selected].map(id => [id, new Set()]));
@@ -439,7 +418,9 @@ function makeRows(infos, active, version) {
     if(max&&compare(version.split('.').slice(0,max.split('.').length).join('.'),max)>0)problem='超出游戏版本上限 '+max;
     const related = (...keys) => [...new Set(keys.flatMap(key => splitIds(f.get(key))))];
     const modVersion = f.get('modversion') || '';
-    const row={id:v.id,name:f.get('name')||v.id,modVersion,requires:splitIds(f.get('require')),clashes:related('incompatible','incompatiblemods'),after:related('loadmodafter','loadafter'),before:related('loadmodbefore','loadbefore'),source:v.path,problem,on:active.includes(v.id)};
+    const description = (f.get('description') || '').slice(0, 260);
+    const rawCategory = f.get('category') || '';
+    const row={id:v.id,name:f.get('name')||v.id,modVersion,description,rawCategory,requires:splitIds(f.get('require')),clashes:related('incompatible','incompatiblemods'),after:related('loadmodafter','loadafter'),before:related('loadmodbefore','loadbefore'),source:v.path,problem,on:active.includes(v.id)};
     if(result.has(v.id)){row.problem='同一 ID 有多份安装，需要确认实际来源';row.source=result.get(v.id).source+' / '+row.source;}
     result.set(v.id,row);
   }
@@ -499,7 +480,11 @@ function classifyMediaDomain(key) {
 
 function mediaIndex(rows, paths) {
   const owners=new Map(), byMod=new Map(), roots=new Map(), originals=new Map();
-  const mapsByMod=new Map(), lotsByMod=new Map(), jarsByMod=new Map();
+  const mapsByMod=new Map(), lotsByMod=new Map(), jarsByMod=new Map(), traitsByMod=new Map();
+  const ensureTrait=id=>{
+    if(!traitsByMod.has(id))traitsByMod.set(id,{maps:0,vehicles:0,weapons:0,character:0,ui:0,translate:0,scripts:0,textures:0,audio:0,lua:0,total:0});
+    return traitsByMod.get(id);
+  };
   for(const r of rows){
     if(r.problem||r.missing)continue;
     const dir=r.source.replace(/\/[^/]+$/,'');
@@ -520,6 +505,19 @@ function mediaIndex(rows, paths) {
     const id=roots.get(match[1]);if(!id)continue;
     const rel=match[2];
     const key=rel.toLowerCase();
+    const tr=ensureTrait(id);
+    tr.total++;
+    if(key.includes('/maps/'))tr.maps++;
+    if(/vehicle/.test(key))tr.vehicles++;
+    if(/weapon|firearm|ammo|bullet/.test(key))tr.weapons++;
+    if(/\/(?:anims_x|anims|animsets|clothing)\/|\/models_x\/.*(?:skinned|clothing|hair)/.test(key))tr.character++;
+    if(/\/lua\/client\/isui\/|\/ui\//.test(key))tr.ui++;
+    if(key.includes('/lua/shared/translate/'))tr.translate++;
+    if(key.includes('/scripts/'))tr.scripts++;
+    if(key.includes('/textures/'))tr.textures++;
+    if(/\/(?:sound|music|radio)\//.test(key))tr.audio++;
+    if(key.includes('/lua/'))tr.lua++;
+
     if(!owners.has(key))owners.set(key,new Set());
     owners.get(key).add(id);
     if(!originals.has(id))originals.set(id,new Map());
@@ -550,6 +548,7 @@ function mediaIndex(rows, paths) {
   lookup.maps=id=>[...(mapsByMod.get(id)||[])];
   lookup.lots=id=>[...(lotsByMod.get(id)||[])];
   lookup.jars=id=>jarsByMod.get(id)||[];
+  lookup.traits=id=>traitsByMod.get(id)||null;
   return lookup;
 }
 
@@ -627,6 +626,230 @@ function summarizeSemanticOverlaps(order, rows, overlaps, choices = new Map()) {
   const weight = { high: 3, medium: 2, low: 1 };
   return items.sort((a, b) => (Number(b.canSwap) - Number(a.canSwap)) || ((weight[b.risk] || 0) - (weight[a.risk] || 0)) || (b.count - a.count));
 }
+/** Functional category taxonomy, automatic mod classifier, and colored geometric SVG icon badges. */
+const MOD_CATEGORIES = [
+  {
+    id: 'framework',
+    label: '前置框架与核心库',
+    short: '前置框架',
+    color: '#4338ca',
+    bg: '#eef2ff',
+    border: '#c7d2fe',
+    darkColor: '#a5b4fc',
+    darkBg: '#1e1b4b',
+    // Hexagon core icon
+    svg: '<path d="M7 1.2L12.2 4.2V9.8L7 12.8L1.8 9.8V4.2L7 1.2Z" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="7" cy="7" r="2" fill="currentColor"/>'
+  },
+  {
+    id: 'map',
+    label: '地图区域与世界建筑',
+    short: '地图建筑',
+    color: '#0f766e',
+    bg: '#ccfbf1',
+    border: '#99f6e4',
+    darkColor: '#5eead4',
+    darkBg: '#042f2e',
+    // Folded map / pin icon
+    svg: '<path d="M1.5 3.2L5.2 1.8L8.8 3.2L12.5 1.8V10.8L8.8 12.2L5.2 10.8L1.5 12.2V3.2Z" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M5.2 1.8V10.8M8.8 3.2V12.2" stroke="currentColor" stroke-width="1.2"/>'
+  },
+  {
+    id: 'vehicle',
+    label: '载具车辆与驾驶改装',
+    short: '载具改装',
+    color: '#0369a1',
+    bg: '#e0f2fe',
+    border: '#bae6fd',
+    darkColor: '#7dd3fc',
+    darkBg: '#082f49',
+    // Steering wheel / vehicle icon
+    svg: '<circle cx="7" cy="7" r="5.2" stroke="currentColor" stroke-width="1.5" fill="none"/><circle cx="7" cy="7" r="1.5" fill="currentColor"/><path d="M7 1.8V5.5M2.2 8.8L5.6 7.5M11.8 8.8L8.4 7.5" stroke="currentColor" stroke-width="1.3"/>'
+  },
+  {
+    id: 'weapon',
+    label: '武器枪械与战斗战术',
+    short: '武器战斗',
+    color: '#be123c',
+    bg: '#ffe4e6',
+    border: '#fecdd3',
+    darkColor: '#fda4af',
+    darkBg: '#4c0519',
+    // Tactical crosshair icon
+    svg: '<circle cx="7" cy="7" r="4.5" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M7 1V4M7 10V13M1 7H4M10 7H13" stroke="currentColor" stroke-width="1.4"/>'
+  },
+  {
+    id: 'character',
+    label: '角色外观、服饰与动作',
+    short: '角色服饰',
+    color: '#a21caf',
+    bg: '#fae8ff',
+    border: '#f5d0fe',
+    darkColor: '#f0abfc',
+    darkBg: '#4a044e',
+    // Character silhouette / apparel icon
+    svg: '<circle cx="7" cy="4" r="2.2" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M2.5 12.2C2.5 9.6 4.5 8 7 8C9.5 8 11.5 9.6 11.5 12.2" stroke="currentColor" stroke-width="1.5" fill="none"/>'
+  },
+  {
+    id: 'gameplay',
+    label: '生存机制、物品与配方',
+    short: '生存玩法',
+    color: '#b45309',
+    bg: '#fef3c7',
+    border: '#fde68a',
+    darkColor: '#fcd34d',
+    darkBg: '#451a03',
+    // Craft cube / wrench diamond icon
+    svg: '<path d="M7 1.5L12.5 7L7 12.5L1.5 7L7 1.5Z" stroke="currentColor" stroke-width="1.4" fill="none"/><rect x="5.3" y="5.3" width="3.4" height="3.4" fill="currentColor"/>'
+  },
+  {
+    id: 'ui',
+    label: '界面交互与信息辅助',
+    short: '界面辅助',
+    color: '#0e7490',
+    bg: '#cffafe',
+    border: '#a5f3fc',
+    darkColor: '#67e8f9',
+    darkBg: '#083344',
+    // HUD layout window icon
+    svg: '<rect x="1.6" y="2.2" width="10.8" height="9.6" rx="1.2" stroke="currentColor" stroke-width="1.4" fill="none"/><path d="M1.6 5.2H12.4M5.2 5.2V11.8" stroke="currentColor" stroke-width="1.2"/>'
+  },
+  {
+    id: 'visual_audio',
+    label: '画质材质与音效氛围',
+    short: '视听氛围',
+    color: '#6d28d9',
+    bg: '#ede9fe',
+    border: '#ddd6fe',
+    darkColor: '#c4b5fd',
+    darkBg: '#2e1065',
+    // Soundwave / visual sparkle icon
+    svg: '<path d="M2 8.5V5.5M4.5 10.5V3.5M7 12V2M9.5 10.5V3.5M12 8.5V5.5" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>'
+  },
+  {
+    id: 'patch_lang',
+    label: '汉化翻译与兼容补丁',
+    short: '汉化补丁',
+    color: '#15803d',
+    bg: '#dcfce7',
+    border: '#bbf7d0',
+    darkColor: '#86efac',
+    darkBg: '#052e16',
+    // Puzzle / translation tag icon
+    svg: '<path d="M2 3H8.5L12 7L8.5 11H2V3Z" stroke="currentColor" stroke-width="1.4" fill="none"/><circle cx="5.2" cy="7" r="1.2" fill="currentColor"/>'
+  }
+];
+
+const CATEGORY_BY_ID = new Map(MOD_CATEGORIES.map(c => [c.id, c]));
+
+function getCategoryMeta(catId) {
+  return CATEGORY_BY_ID.get(catId) || CATEGORY_BY_ID.get('gameplay');
+}
+
+function classifyModCatalog(rows, overlaps) {
+  const dependedCount = new Map();
+  for (const r of rows) {
+    for (const req of r.requires || []) {
+      dependedCount.set(req, (dependedCount.get(req) || 0) + 1);
+    }
+  }
+  const result = new Map();
+  for (const r of rows) {
+    const tr = overlaps?.traits?.(r.id) || null;
+    const text = `${r.id} ${r.name || ''} ${r.rawCategory || ''} ${r.description || ''}`.toLowerCase();
+    const titleText = `${r.id} ${r.name || ''} ${r.rawCategory || ''}`.toLowerCase();
+    const depUsers = dependedCount.get(r.id) || 0;
+
+    let cat = 'gameplay';
+
+    // 1. Translation / Compatibility Patch first (if clearly a patch/translation)
+    if (
+      (tr && tr.translate > 0 && tr.translate === tr.total) ||
+      /(?:^|[\s_\-[\]()])(cn|chs|cht|zh|zh_cn|translate|translation|patch|hotfix|compat|compatibility|fix)(?:$|[\s_\-[\]()])|汉化|中文|译文|翻译|兼容补丁|修正补丁|修复补丁/.test(titleText)
+    ) {
+      cat = 'patch_lang';
+    }
+    // 2. Framework / Core Library (depended upon by >=2 mods, or explicit library/API/framework)
+    else if (
+      depUsers >= 2 ||
+      (depUsers >= 1 && /\b(lib|library|api|core|framework|base|shared|util|utils|modoptions|mcm|tsarslib|easyconfig|itemtweaker|zombiebuddy)\b|前置|核心库|框架/.test(titleText)) ||
+      /\b(modoptions|tsarslib|kanelib|errorMagnifier|framework|api|library)\b|前置框架|公共.*框架/.test(titleText)
+    ) {
+      cat = 'framework';
+    }
+    // 3. Maps & World Lots
+    else if (
+      (tr && tr.maps > 0) ||
+      /\b(map|maps|tiledef|tileset|muldraugh|westpoint|riverside|rosewood|louisville|raven\s*creek|bedford|cherbourg|overgrown|spawnpoint)\b|地图|小镇|城市|街区|出生点|建筑包/.test(titleText)
+    ) {
+      cat = 'map';
+    }
+    // 4. Vehicles & Driving
+    else if (
+      (tr && tr.vehicles > 0 && tr.vehicles >= tr.weapons) ||
+      /\b(vehicle|vehicles|car|cars|truck|trailer|bus|bike|motorcycle|motorious|autotsar|filibuster|ki5|oshkosh|mustang|chevy|ford|toyota|jeep|bmw|nissan|rv\s*interior)\b|载具|车辆|汽车|跑车|装甲车|卡车|房车|摩托|改装车/.test(titleText)
+    ) {
+      cat = 'vehicle';
+    }
+    // 5. Weapons, Firearms & Combat
+    else if (
+      (tr && tr.weapons > 0) ||
+      /\b(weapon|weapons|firearm|firearms|gun|guns|rifle|pistol|shotgun|ammo|bullet|brita|arsenal|melee|katana|blade|tactical\s*weapons|combat|silencer|suppressor)\b|武器|枪械|弹药|射击|近战|刀剑|消音|军火/.test(titleText)
+    ) {
+      cat = 'weapon';
+    }
+    // 6. Character Appearance, Clothing, Gear & Animations
+    else if (
+      (tr && tr.character > 0) ||
+      /\b(clothing|clothes|outfit|armor|armour|backpack|bag|hair|beard|skin|body|model|anim|animation|animations|pose|dance|authentic\s*z|spongie|frockin|cosplay|alice\s*pack)\b|角色|人物|服装|服饰|穿搭|发型|体型|美化|动作|姿态|背包|护甲|战术装备/.test(titleText)
+    ) {
+      cat = 'character';
+    }
+    // 7. UI, HUD, Menus & QoL Info
+    else if (
+      (tr && tr.ui > 0 && tr.scripts === 0) ||
+      /\b(ui|hud|menu|minimap|radar|tooltip|indicator|status\s*bar|weapon\s*condition|combat\s*text|craft\s*helper|inventory|sort|organizer|plannermenu)\b|界面|菜单|状态栏|小地图|显示|提示|详情|整理|搜索/.test(titleText)
+    ) {
+      cat = 'ui';
+    }
+    // 8. Visual Retextures, Lighting, Weather & Sound/Music
+    else if (
+      (tr && tr.total > 0 && tr.textures + tr.audio === tr.total) ||
+      /\b(sound|sounds|music|radio|cassette|true\s*music|retexture|texture|textures|hd\s|lighting|weather|fog|snow|rain|blood|ambient)\b|音效|音乐|电台|磁带|画质|高清贴图|材质|光影|天气|氛围/.test(titleText)
+    ) {
+      cat = 'visual_audio';
+    }
+    // Secondary fallback check on description if title had no strong keyword
+    else if (/vehicle|car\s+pack|载具|车辆/.test(text)) cat = 'vehicle';
+    else if (/firearm|weapon\s+pack|枪械|武器/.test(text)) cat = 'weapon';
+    else if (/map\s+mod|new\s+town|地图/.test(text)) cat = 'map';
+    else if (/clothing|animation|服装|动作/.test(text)) cat = 'character';
+
+    result.set(r.id, cat);
+  }
+  return result;
+}
+
+function createCategoryBadge(catId, { compact = false, dark = false } = {}) {
+  const meta = getCategoryMeta(catId);
+  const badge = document.createElement('span');
+  badge.className = 'cat-badge' + (compact ? ' compact' : '') + (dark ? ' dark' : '');
+  badge.style.setProperty('--cat-fg', dark ? meta.darkColor : meta.color);
+  badge.style.setProperty('--cat-bg', dark ? meta.darkBg : meta.bg);
+  badge.style.setProperty('--cat-bd', dark ? meta.darkColor + '55' : meta.border);
+  badge.title = meta.label;
+
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('viewBox', '0 0 14 14');
+  svg.setAttribute('width', compact ? '12' : '13');
+  svg.setAttribute('height', compact ? '12' : '13');
+  svg.setAttribute('aria-hidden', 'true');
+  svg.innerHTML = meta.svg;
+
+  const txt = document.createElement('span');
+  txt.textContent = compact ? meta.short : meta.label;
+  badge.append(svg, txt);
+  return badge;
+}
+
 
 /** Pre-flight static inspection, crash log pinpointer, and portable DAG auto-bisect assistant. */
 function computeSyncedMaps(order, existingMaps, overlaps) {
@@ -1114,15 +1337,23 @@ function atlasExample() {
   return {infos:files,paths,active,choices:[['KnoxCore','must'],['RoadPatrol','high'],['NightFog','high']]};
 }
 
+/**
+ * Build a strictly conflict-focused relationship model.
+ * Healthy unrelated mods are never placed into conflictNodes or conflictItems.
+ * Captures BOTH active/blocking conflicts AND order-dependent / auto-dropped latent conflicts!
+ */
 function makeAtlas(rows,evidence,overlaps,order,solver=null,choicesList=[]) {
   const choices = new Map(choicesList || []);
+  const categories = classifyModCatalog(rows, overlaps);
   const effectiveOrder = order?.length ? order : (solver?.previewOrder || []);
   const blockedIds = new Set(solver?.blocker?.ids || []);
   const nodes = rows.map((r,index)=>({
     id:r.id,
     name:r.name||r.id,
+    category:categories.get(r.id)||'gameplay',
     row:r,
     index,
+    loadRank:effectiveOrder.indexOf(r.id),
     links:new Set(),
     degree:0,
     alerts:0,
@@ -1133,14 +1364,14 @@ function makeAtlas(rows,evidence,overlaps,order,solver=null,choicesList=[]) {
   const by = new Map(nodes.map(n=>[n.id,n]));
   const active = new Set(effectiveOrder);
   for (const id of blockedIds) if (by.has(id)) active.add(id);
-  // Also include mods that were originally enabled or explicitly prioritized if they clashed with active mods
-  const relevantInactive = new Set();
+
+  // Desired mods that were squeezed out due to clash or missing prerequisite
+  const wantedIds = new Set();
   for (const r of rows) {
     const pref = choices.get(r.id);
     if (pref === 'off') continue;
-    if (!active.has(r.id) && (r.on || ['must','high','medium','low'].includes(pref))) {
-      const clashesWithActive = r.clashes.some(c => active.has(c)) || [...active].some(a => by.get(a)?.row.clashes.includes(r.id));
-      if (clashesWithActive) relevantInactive.add(r.id);
+    if (active.has(r.id) || r.on || ['must','high','medium','low'].includes(pref)) {
+      wantedIds.add(r.id);
     }
   }
 
@@ -1149,7 +1380,10 @@ function makeAtlas(rows,evidence,overlaps,order,solver=null,choicesList=[]) {
     if(!by.has(a)||!by.has(b)||a===b)return null;
     const [from,to]=by.get(a).index<=by.get(b).index?[a,b]:[b,a];
     const key=JSON.stringify([from,to]);
-    if(!pairs.has(key))pairs.set(key,{key,from,to,rules:[],files:[],conflict:false,hard:false,blocking:false,override:false,domain:'',winner:'',loser:''});
+    if(!pairs.has(key))pairs.set(key,{
+      key,from,to,rules:[],files:[],conflict:false,hard:false,blocking:false,
+      squeezedOut:false,override:false,orderLocked:false,domain:'',winner:'',loser:''
+    });
     return pairs.get(key);
   }
   for(const rule of evidence){const p=pair(rule.from,rule.to);if(p)p.rules.push(rule);}
@@ -1159,20 +1393,22 @@ function makeAtlas(rows,evidence,overlaps,order,solver=null,choicesList=[]) {
     if(p)p.files=files.map(key=>({key,from:overlaps.original?.(p.from,key)||key,to:overlaps.original?.(p.to,key)||key}));
   }
 
-  const spineList=[
-    ...effectiveOrder.filter(id=>by.has(id)),
-    ...[...blockedIds].filter(id=>!effectiveOrder.includes(id)&&by.has(id)),
-    ...[...relevantInactive].filter(id=>!effectiveOrder.includes(id)&&!blockedIds.has(id)&&by.has(id))
-  ];
-  const rank=new Map(spineList.map((id,i)=>[id,i]));
+  const rank = new Map(effectiveOrder.map((id,i)=>[id,i]));
+  const edges = [];
+  const hardConflicts = [];
+  const orderConflicts = [];
 
-  const edges=[];
-  for(const p of pairs.values()){
-    const inScope = (active.has(p.from)||relevantInactive.has(p.from)) && (active.has(p.to)||relevantInactive.has(p.to));
-    p.hard = p.rules.some(r=>r.type==='clashes');
-    p.blocking = (blockedIds.has(p.from)&&blockedIds.has(p.to)&&p.hard) || (p.hard&&active.has(p.from)&&active.has(p.to));
-    p.override = p.files.length>0 && active.has(p.from) && active.has(p.to);
-    p.conflict = (p.hard && inScope) || p.override;
+  for (const p of pairs.values()) {
+    const bothWanted = wantedIds.has(p.from) && wantedIds.has(p.to);
+    const bothActive = active.has(p.from) && active.has(p.to);
+    p.hard = p.rules.some(r => r.type === 'clashes');
+    p.blocking = p.hard && bothActive;
+    p.squeezedOut = p.hard && bothWanted && !bothActive;
+
+    // Order-dependent conflict: both mods modify the exact same game files!
+    // Even if the current order runs without crashing, swapping their order changes who wins (or breaks a patch).
+    p.override = p.files.length > 0 && bothWanted && (active.has(p.from) || active.has(p.to));
+    p.conflict = (p.hard && bothWanted) || (p.files.length > 0 && bothActive);
 
     if (p.files.length) {
       const domCounts = new Map();
@@ -1186,8 +1422,15 @@ function makeAtlas(rows,evidence,overlaps,order,solver=null,choicesList=[]) {
         const earlier = later === p.from ? p.to : p.from;
         p.winner = later;
         p.loser = earlier;
+        const wRow = by.get(later)?.row, lRow = by.get(earlier)?.row;
+        p.orderLocked = !!(
+          wRow?.requires.includes(earlier) ||
+          wRow?.after.includes(earlier) ||
+          lRow?.before.includes(later)
+        );
       }
     }
+
     for(const [id,other] of [[p.from,p.to],[p.to,p.from]]){
       const n=by.get(id);
       n.links.add(other);
@@ -1195,567 +1438,293 @@ function makeAtlas(rows,evidence,overlaps,order,solver=null,choicesList=[]) {
       if(p.conflict){
         n.alerts++;
         if(p.hard)n.hardAlerts++;
-        if(p.override)n.overrideAlerts++;
+        if(p.override && bothActive)n.overrideAlerts++;
       }
       if(p.blocking)n.blocker=true;
     }
+
+    if (p.hard && bothWanted) hardConflicts.push(p);
+    else if (p.files.length > 0 && bothActive) orderConflicts.push(p);
     edges.push(p);
   }
 
-  for (const id of spineList) {
-    const n = by.get(id);
-    if (n) n.loadRank = effectiveOrder.indexOf(id);
-  }
-
-  const conflictNodes = spineList.filter(id => {
-    const n = by.get(id);
-    return n && (n.blocker || n.hardAlerts > 0 || n.overrideAlerts > 0);
-  });
-
-  const healthy = !!(order?.length && !blockedIds.size && !edges.some(e => e.blocking));
-  return {nodes,by,edges,order:spineList,effectiveOrder,conflictNodes,active,relevantInactive,healthy,blockedIds};
-}
-// Engineering-first Dark Telemetry Conflict & Override Blueprint Canvas.
-function createAtlasCanvas({canvas,labels,onPick,zoomOut}) {
-  const stage=canvas.parentElement, ctx=canvas.getContext('2d');
-  let model=null, scope='conflicts', pinned=null, hover=null, frame=0;
-  let scale=1, dx=0, dy=0, w=1, h=1, dpr=1;
-  let dots=[], arcs=[], drag=null;
-
-  const same=(a,b)=>a?.kind===b?.kind&&a?.id===b?.id;
-  const bez=(a,c,b,t)=>({x:(1-t)**2*a.x+2*(1-t)*t*c.x+t*t*b.x,y:(1-t)**2*a.y+2*(1-t)*t*c.y+t*t*b.y});
-
-  function visibleNodeIds() {
-    if (!model) return [];
-    let list = scope === 'conflicts' ? [...model.conflictNodes] : [...model.order];
-    if (scope === 'conflicts' && pinned?.kind === 'node' && model.by.has(pinned.id)) {
-      const extra = new Set(list);
-      extra.add(pinned.id);
-      for (const e of model.edges) {
-        if (e.from === pinned.id || e.to === pinned.id) {
-          if (model.order.includes(e.from)) extra.add(e.from);
-          if (model.order.includes(e.to)) extra.add(e.to);
-        }
-      }
-      list = model.order.filter(id => extra.has(id));
-    }
-    return list;
-  }
-
-  function layoutPositions(ids) {
-    const map = new Map();
-    if (!ids.length) return map;
-    const spineX = Math.round(w * 0.40) + dx;
-    const naturalGap = ids.length <= 1 ? 56 : Math.max(44, Math.min(72, (h - 140) / (ids.length - 1)));
-    const rowGap = naturalGap * scale;
-    const totalHeight = (ids.length - 1) * rowGap;
-    const startY = (totalHeight <= h - 130 ? (h - totalHeight) / 2 : 68) + dy;
-    ids.forEach((id, idx) => {
-      map.set(id, { x: spineX, y: startY + idx * rowGap, idx });
-    });
-    return map;
-  }
-
-  function invalidate(){if(!frame)frame=requestAnimationFrame(draw);}
-  function size(){
-    w=stage.clientWidth;h=stage.clientHeight;dpr=Math.min(devicePixelRatio||1,2);
-    canvas.width=Math.max(1,Math.round(w*dpr));
-    canvas.height=Math.max(1,Math.round(h*dpr));
-    ctx.setTransform(dpr,0,0,dpr,0,0);
-    invalidate();
-  }
-
-  function drawArrowhead(x, y, angle, color) {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.rotate(angle);
-    ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.moveTo(0, 0);
-    ctx.lineTo(-8, -4.2);
-    ctx.lineTo(-8, 4.2);
-    ctx.closePath();
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function draw(){
-    frame=0;dots=[];arcs=[];labels.replaceChildren();ctx.clearRect(0,0,w,h);
-    if(!model)return;
-    const ids = visibleNodeIds();
-    if (!ids.length) {
-      zoomOut.empty(scope === 'conflicts' && model.nodes.length
-        ? '✓ 当前组合没有检测到任何模组冲突或同名文件覆盖！\n可点击上方「全部启用模组」查看完整加载顺序。'
-        : '请先在主界面读取模组目录或载入示例。');
-      zoomOut.value(Math.round(scale*100));
-      return;
-    }
-    zoomOut.empty('');
-    const coords = layoutPositions(ids);
-    const visibleSet = new Set(ids);
-    const probe = hover || pinned;
-    const edgeProbe = probe?.kind === 'edge' ? model.edges.find(e => e.key === probe.id) : null;
-    const focusNodeId = probe?.kind === 'node' ? probe.id : null;
-    const relatedNodes = new Set();
-    if (edgeProbe) { relatedNodes.add(edgeProbe.from); relatedNodes.add(edgeProbe.to); }
-    else if (focusNodeId) {
-      relatedNodes.add(focusNodeId);
-      for (const e of model.edges) {
-        if ((e.from === focusNodeId || e.to === focusNodeId) && visibleSet.has(e.from) && visibleSet.has(e.to)) {
-          relatedNodes.add(e.from); relatedNodes.add(e.to);
-        }
+  // Also capture missing-prerequisite conflicts for desired mods
+  const missingReqConflicts = [];
+  for (const r of rows) {
+    if (!wantedIds.has(r.id)) continue;
+    for (const req of r.requires) {
+      const target = by.get(req);
+      if (!target || target.row.missing || choices.get(req) === 'off' || target.row.problem) {
+        missingReqConflicts.push({
+          key: `missing:${r.id}->${req}`,
+          from: r.id,
+          to: req,
+          missingTarget: !target || target.row.missing,
+          disabledTarget: choices.get(req) === 'off',
+          reason: !target || target.row.missing ? '缺少前置模组文件' : choices.get(req) === 'off' ? '所需前置被手动禁用' : target.row.problem
+        });
+        by.get(r.id).hardAlerts++;
       }
     }
-
-    // 1. Straight vertical Load-Order Spine
-    if (ids.length > 1) {
-      const first = coords.get(ids[0]), last = coords.get(ids[ids.length - 1]);
-      const spineColor = model.healthy ? '#10b981' : '#ff3b5c';
-      ctx.save();
-      ctx.strokeStyle = spineColor + '24';
-      ctx.lineWidth = 8;
-      ctx.beginPath(); ctx.moveTo(first.x, first.y); ctx.lineTo(last.x, last.y); ctx.stroke();
-      ctx.strokeStyle = spineColor + '99';
-      ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.moveTo(first.x, first.y); ctx.lineTo(last.x, last.y); ctx.stroke();
-      ctx.restore();
-    }
-
-    // 2. Clean separated arc channels:
-    //    - Left side: Red Hard Conflict arcs (incompatible) & Cyan Dependency arcs (only when node selected)
-    //    - Right side: Amber File Override arcs (with arrow pointing down to winning mod)
-    let leftLane = 0, rightLane = 0;
-    const activeEdges = model.edges.filter(e => {
-      if (!visibleSet.has(e.from) || !visibleSet.has(e.to)) return false;
-      if (e.conflict) return true;
-      if (focusNodeId && (e.from === focusNodeId || e.to === focusNodeId)) return true;
-      return false;
-    });
-
-    for (const e of activeEdges) {
-      const pFrom = coords.get(e.from), pTo = coords.get(e.to);
-      if (!pFrom || !pTo) continue;
-      const isSelectedEdge = edgeProbe?.key === e.key;
-      const isRelated = !probe || isSelectedEdge || (focusNodeId && (e.from === focusNodeId || e.to === focusNodeId));
-      const span = Math.abs(pTo.y - pFrom.y);
-
-      let side, color, dashed = false, width = 1.6, tagText = '';
-      if (e.hard) {
-        side = -1;
-        leftLane++;
-        color = e.blocking ? '#ff3b5c' : '#fb7185';
-        dashed = true;
-        width = isSelectedEdge ? 2.6 : 1.9;
-        tagText = e.blocking ? '互斥阻断' : '声明互斥';
-      } else if (e.override) {
-        side = 1;
-        rightLane++;
-        color = '#f59e0b';
-        width = isSelectedEdge ? 2.5 : 1.6;
-        tagText = `${e.domain} · ${e.files.length}项`;
-      } else {
-        side = -1;
-        leftLane++;
-        color = '#38bdf8';
-        width = 1.3;
-        tagText = '前置依赖';
-      }
-
-      const laneOffset = side < 0 ? (64 + ((leftLane - 1) % 3) * 34) : (210 + ((rightLane - 1) % 3) * 42);
-      const bulge = Math.min(w * 0.44, (laneOffset + span * 0.14) * scale);
-      const topPt = pFrom.y <= pTo.y ? pFrom : pTo;
-      const botPt = pFrom.y <= pTo.y ? pTo : pFrom;
-      const ctrl = { x: topPt.x + side * bulge, y: (topPt.y + botPt.y) / 2 };
-
-      ctx.save();
-      ctx.globalAlpha = isRelated ? 0.95 : 0.15;
-      ctx.strokeStyle = color;
-      ctx.lineWidth = width;
-      if (dashed) ctx.setLineDash([5, 4]);
-      ctx.beginPath();
-      ctx.moveTo(topPt.x, topPt.y);
-      ctx.quadraticCurveTo(ctrl.x, ctrl.y, botPt.x, botPt.y);
-      ctx.stroke();
-      ctx.setLineDash([]);
-
-      if (e.override && isRelated) {
-        const nearBot = bez(topPt, ctrl, botPt, 0.91);
-        const angle = Math.atan2(botPt.y - nearBot.y, botPt.x - nearBot.x);
-        drawArrowhead(botPt.x, botPt.y, angle, color);
-      }
-      ctx.restore();
-
-      const mid = bez(topPt, ctrl, botPt, 0.5);
-      arcs.push({ e, a: topPt, b: botPt, c: ctrl, mid });
-
-      if (isRelated && mid.y > 38 && mid.y < h - 32 && arcs.length <= 36) {
-        const tag = document.createElement('button');
-        tag.type = 'button';
-        tag.className = 'arc-badge ' + (e.hard ? 'hard' : e.override ? 'over' : 'dep') + (isSelectedEdge ? ' selected' : '');
-        tag.textContent = tagText;
-        tag.style.left = mid.x + 'px';
-        tag.style.top = mid.y + 'px';
-        tag.onclick = ev => { ev.stopPropagation(); onPick({ kind: 'edge', id: e.key }); };
-        labels.append(tag);
-      }
-    }
-
-    // 3. Spine Nodes + Direct Horizontal Readable Mod Name Labels
-    for (const id of ids) {
-      const n = model.by.get(id);
-      const pt = coords.get(id);
-      if (!n || !pt) continue;
-      const isSelected = focusNodeId === id || edgeProbe?.from === id || edgeProbe?.to === id;
-      const isDimmed = probe && !relatedNodes.has(id);
-      const isActive = model.effectiveOrder.includes(id);
-      const dotColor = n.blocker || n.hardAlerts ? '#ff3b5c' : n.overrideAlerts ? '#f59e0b' : isActive ? '#10b981' : '#64748b';
-      const r = isSelected ? 6.5 : 5;
-
-      if (pt.y >= -20 && pt.y <= h + 20) {
-        ctx.save();
-        ctx.globalAlpha = isDimmed ? 0.22 : 1;
-        ctx.fillStyle = dotColor + '2b';
-        ctx.beginPath(); ctx.arc(pt.x, pt.y, r + 5, 0, Math.PI * 2); ctx.fill();
-        ctx.fillStyle = '#050608';
-        ctx.strokeStyle = dotColor;
-        ctx.lineWidth = isSelected ? 2.2 : 1.6;
-        ctx.beginPath(); ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
-        ctx.restore();
-
-        dots.push({ n, x: pt.x, y: pt.y, radius: r + 6 });
-
-        if (pt.y >= 36 && pt.y <= h - 28) {
-          const pill = document.createElement('button');
-          pill.type = 'button';
-          pill.className = 'spine-node-label' + (isSelected ? ' selected' : '') + (isDimmed ? ' dimmed' : '') + (n.blocker || n.hardAlerts ? ' has-hard' : n.overrideAlerts ? ' has-over' : '');
-          const rankPrefix = n.loadRank >= 0 ? `#${String(n.loadRank + 1).padStart(2, '0')} ` : '[未启用] ';
-          pill.textContent = rankPrefix + n.name;
-          pill.title = `${n.name} (${n.id})`;
-          pill.style.left = (pt.x + 14) + 'px';
-          pill.style.top = pt.y + 'px';
-          pill.onclick = ev => { ev.stopPropagation(); onPick({ kind: 'node', id: n.id }); };
-          labels.append(pill);
-        }
-      }
-    }
-
-    zoomOut.value(Math.round(scale*100));
   }
 
-  function locate(x,y){
-    for(const p of dots){if((p.x-x)**2+(p.y-y)**2 <= 196) return {kind:'node',id:p.n.id};}
-    for(const p of arcs){
-      ctx.beginPath();ctx.moveTo(p.a.x,p.a.y);ctx.quadraticCurveTo(p.c.x,p.c.y,p.b.x,p.b.y);
-      ctx.lineWidth=14;const hit=ctx.isPointInStroke(x*dpr,y*dpr);ctx.lineWidth=1;
-      if(hit)return {kind:'edge',id:p.e.key};
-    }
-    return null;
-  }
+  hardConflicts.sort((a,b) => Number(b.blocking) - Number(a.blocking));
+  orderConflicts.sort((a,b) => Number(a.orderLocked) - Number(b.orderLocked) || b.files.length - a.files.length);
 
-  const local=e=>{const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};};
-  function zoom(factor){
-    scale=Math.max(0.5,Math.min(2.4,scale*factor));
-    invalidate();
-  }
-  function fit(){scale=1;dx=0;dy=0;invalidate();}
+  const conflictNodeSet = new Set();
+  for (const p of hardConflicts) { conflictNodeSet.add(p.from); conflictNodeSet.add(p.to); }
+  for (const p of orderConflicts) { conflictNodeSet.add(p.from); conflictNodeSet.add(p.to); }
+  for (const m of missingReqConflicts) { conflictNodeSet.add(m.from); if (by.has(m.to)) conflictNodeSet.add(m.to); }
+  for (const id of blockedIds) if (by.has(id)) conflictNodeSet.add(id);
 
-  canvas.addEventListener('wheel',e=>{
-    e.preventDefault();
-    if (e.ctrlKey) zoom(e.deltaY < 0 ? 1.12 : 1/1.12);
-    else { dy -= e.deltaY * 0.65; invalidate(); }
-  },{passive:false});
+  const conflictNodes = [...conflictNodeSet];
+  const healthy = !!(order?.length && !blockedIds.size && !hardConflicts.some(e => e.blocking));
 
-  canvas.onpointerdown=e=>{
-    if(e.button!==0)return;
-    const p=local(e);canvas.setPointerCapture(e.pointerId);
-    drag={...p,start:p,moved:false};canvas.classList.add('drag');
-  };
-  canvas.onpointermove=e=>{
-    const p=local(e);
-    if(drag){
-      if(Math.hypot(p.x-drag.start.x,p.y-drag.start.y)>3)drag.moved=true;
-      if(drag.moved){dx+=p.x-drag.x;dy+=p.y-drag.y;hover=null;invalidate();}
-      drag.x=p.x;drag.y=p.y;return;
-    }
-    const ref=locate(p.x,p.y);if(!same(ref,hover)){hover=ref;canvas.classList.toggle('probing',!!ref);invalidate();}
-  };
-  canvas.onpointerup=e=>{
-    if(!drag)return;
-    const p=local(e),click=!drag.moved;
-    drag=null;canvas.classList.remove('drag');
-    if(click){const ref=locate(p.x,p.y);hover=null;onPick(ref);}
-  };
-  canvas.onpointerleave=()=>{if(!drag&&hover){hover=null;invalidate();}};
-  canvas.onkeydown=e=>{
-    const shifts={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]};
-    if(shifts[e.key]){e.preventDefault();dx+=shifts[e.key][0];dy+=shifts[e.key][1];invalidate();}
-    else if(e.key==='+'||e.key==='=')zoom(1.15);else if(e.key==='-')zoom(1/1.15);
-    else if(e.key==='Home'){e.preventDefault();fit();}
-  };
-  new ResizeObserver(size).observe(stage);
   return {
-    set(m){model=m;hover=null;invalidate();},
-    setScope(s){scope=s;dx=0;dy=0;hover=null;invalidate();},
-    getScope(){return scope;},
-    probe(ref){pinned=ref;hover=null;invalidate();},
-    zoom,
-    fit
+    nodes,
+    by,
+    categories,
+    edges,
+    hardConflicts,
+    orderConflicts,
+    missingReqConflicts,
+    totalIssues: hardConflicts.length + orderConflicts.length + missingReqConflicts.length,
+    order: effectiveOrder,
+    effectiveOrder,
+    conflictNodes,
+    active,
+    healthy,
+    blockedIds
   };
 }
 
 
+/**
+ * Ultra-simplified Dark Telemetry Conflict Relationship Board.
+ * ONLY renders conflicting or order-sensitive mod pairs. Healthy normal mods are NEVER shown here.
+ */
 function setupTelemetry(openMod, actOnMod) {
-  const get=id=>document.getElementById(id);
-  const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
-  const body=get('probe-content'), navList=get('conflict-nav-list'), stage=get('graph');
-  const ruleNames={requires:'需要前置',after:'排在其后加载',before:'排在其前加载',clashes:'作者声明互斥'};
-  let data=null, settings=new Map(), probe=null;
-
-  const graph=createAtlasCanvas({
-    canvas:stage,
-    labels:get('annotations'),
-    onPick:select,
-    zoomOut:{
-      value:n=>get('zoom').textContent=n+'%',
-      empty:text=>{get('no-graph').hidden=!text;get('no-graph').textContent=text;}
-    }
-  });
+  const get = id => document.getElementById(id);
+  const make = (tag, text, cls) => {
+    const n = document.createElement(tag);
+    if (text !== undefined) n.textContent = text;
+    if (cls) n.className = cls;
+    return n;
+  };
+  let data = null, filterMode = 'all';
 
   function say() {}
 
-  function setScopeMode(mode) {
-    graph.setScope(mode);
-    get('scope-conflict').classList.toggle('active', mode === 'conflicts');
-    get('scope-active').classList.toggle('active', mode === 'active');
-  }
-  get('scope-conflict').onclick = () => setScopeMode('conflicts');
-  get('scope-active').onclick = () => setScopeMode('active');
-
-  function badge(text,cls){body.append(make('span',text,'badge '+(cls||'')),document.createTextNode(' '));}
-  function action(text,fn,cls='probe-row'){const btn=make('button',text,cls);btn.onclick=fn;body.append(btn);}
-
-  function semanticSummary(files){
-    const domains=new Map();
-    for(const f of files){const d=classifyMediaDomain(f.key);domains.set(d.label,(domains.get(d.label)||0)+1);}
-    return [...domains.entries()].map(([k,c])=>`${k}（${c}项）`).join('、');
+  function setFilter(mode) {
+    filterMode = mode;
+    for (const [id, m] of [['scope-all', 'all'], ['scope-hard', 'hard'], ['scope-order', 'order']]) {
+      const btn = get(id);
+      if (btn) btn.classList.toggle('active', mode === m);
+    }
+    renderBoard();
   }
 
-  function renderNavList() {
-    navList.replaceChildren();
-    if (!data) return;
-    const hardEdges = data.edges.filter(e => e.conflict && e.hard);
-    const overEdges = data.edges.filter(e => e.override && !e.hard);
-    const total = hardEdges.length + overEdges.length;
-    get('conflict-summary-count').textContent = total + ' 组';
-
-    if (!total) {
-      const okBox = make('div', undefined, 'nav-empty-ok');
-      okBox.append(
-        make('strong', '✓ 零冲突 · 零覆盖重叠'),
-        make('p', '当前启用的模组之间没有任何互斥声明或同名文件抢占，可放心开玩。')
-      );
-      navList.append(okBox);
-      return;
-    }
-
-    if (hardEdges.length) {
-      navList.append(make('div', `🔴 互斥与阻断冲突（${hardEdges.length}）`, 'nav-group-title hard'));
-      for (const e of hardEdges) {
-        const nA = data.by.get(e.from)?.name || e.from;
-        const nB = data.by.get(e.to)?.name || e.to;
-        const btn = make('button', undefined, 'nav-item hard' + (probe?.kind === 'edge' && probe.id === e.key ? ' active' : ''));
-        btn.append(
-          make('strong', `${nA} ↔ ${nB}`),
-          make('small', e.blocking ? '当前同时必选/启用，阻断启动' : '一方已自动移出，点击可切换保留方')
-        );
-        btn.onclick = () => select({ kind: 'edge', id: e.key });
-        navList.append(btn);
-      }
-    }
-
-    if (overEdges.length) {
-      navList.append(make('div', `🟠 同功能文件覆盖（${overEdges.length}）`, 'nav-group-title over'));
-      for (const e of overEdges) {
-        const winName = data.by.get(e.winner)?.name || e.winner || e.to;
-        const loseName = data.by.get(e.loser)?.name || e.loser || e.from;
-        const btn = make('button', undefined, 'nav-item over' + (probe?.kind === 'edge' && probe.id === e.key ? ' active' : ''));
-        btn.append(
-          make('strong', `${loseName} → ${winName}`),
-          make('small', `同改「${e.domain}」· 当前「${winName}」生效`)
-        );
-        btn.onclick = () => select({ kind: 'edge', id: e.key });
-        navList.append(btn);
-      }
-    }
+  for (const [id, m] of [['scope-all', 'all'], ['scope-hard', 'hard'], ['scope-order', 'order']]) {
+    const btn = get(id);
+    if (btn) btn.onclick = () => setFilter(m);
   }
 
-  function showEdge(e) {
-    const nameA = data.by.get(e.from)?.name || e.from;
-    const nameB = data.by.get(e.to)?.name || e.to;
-    body.append(make('h2', `${nameA} ↔ ${nameB}`));
-    if (e.blocking) badge('阻断冲突 · 必须二选一', 'conf');
-    else if (e.hard) badge('作者声明互斥', 'conf');
-    if (e.override) badge('同路径覆盖 · ' + e.domain, 'over');
+  function modCard(modId, statusText, statusCls, actions = []) {
+    const n = data.by.get(modId);
+    const card = make('div', undefined, 'pair-mod-box ' + (statusCls || ''));
+    const top = make('div', undefined, 'pair-mod-top');
+    top.append(createCategoryBadge(n?.category || 'gameplay', { compact: true, dark: true }));
+    if (n && n.loadRank >= 0) {
+      top.append(make('span', `加载位 #${String(n.loadRank + 1).padStart(2, '0')}`, 'pair-rank'));
+    }
+    card.append(top);
 
-    if (e.hard) {
-      body.append(make('p', '这两款模组被作者声明为功能互斥（不能同时启用）。您只需要选择想保留哪一个：'));
-      if (actOnMod) {
-        action(`✓ 保留「${nameA}」（禁用 ${nameB}）`, () => actOnMod('resolve_pair', e.from, e.to), 'probe-row resolve-btn');
-        action(`✓ 保留「${nameB}」（禁用 ${nameA}）`, () => actOnMod('resolve_pair', e.to, e.from), 'probe-row resolve-btn');
+    const titleBtn = make('button', n ? n.name : modId, 'pair-mod-name');
+    titleBtn.title = '点击在主界面列表中定位此模组';
+    if (n) titleBtn.onclick = () => openMod(modId);
+    else titleBtn.disabled = true;
+    card.append(titleBtn);
+
+    if (n && n.name !== modId) card.append(make('div', modId, 'pair-mod-id'));
+    card.append(make('div', statusText, 'pair-mod-status'));
+
+    if (actions.length) {
+      const bar = make('div', undefined, 'pair-mod-actions');
+      for (const act of actions) {
+        const b = make('button', act.label, act.primary ? 'pair-btn primary' : 'pair-btn');
+        b.onclick = act.onClick;
+        bar.append(b);
       }
-    } else if (e.override) {
-      const winName = data.by.get(e.winner)?.name || e.winner;
-      const loseName = data.by.get(e.loser)?.name || e.loser;
-      body.append(
-        make('p', `这两款模组同时修改了【${semanticSummary(e.files)}】。`),
-        make('p', `当前生效结果：「${winName}」排在下方，因此它的修改覆盖了上方的「${loseName}」。两者可以同时开玩，如果您希望另一方生效，可一键对调先后顺序：`)
-      );
-      if (actOnMod && e.winner && e.loser) {
-        action(`⚡ 对调顺序：让「${loseName}」排到下方生效`, () => actOnMod('swap_order', e.loser, e.winner), 'probe-row resolve-btn');
-        action(`✕ 禁用「${loseName}」`, () => actOnMod('disable', e.loser));
-        action(`✕ 禁用「${winName}」`, () => actOnMod('disable', e.winner));
-      }
+      card.append(bar);
     }
-
-    for (const rule of e.rules) {
-      const fName = data.by.get(rule.from)?.name || rule.from;
-      const tName = data.by.get(rule.to)?.name || rule.to;
-      body.append(make('p', `规则依据：${fName} ${ruleNames[rule.type] || rule.type} ${tName}`));
-    }
-
-    if (e.files.length) {
-      const det = document.createElement('details');
-      det.append(make('summary', `展开具体重叠文件路径（共 ${e.files.length} 个文件）`));
-      for (const f of e.files) det.append(make('div', f.key, 'file-entry'));
-      body.append(det);
-    }
-
-    body.append(make('h3', '查看涉及的单个模组'));
-    for (const id of [e.from, e.to]) {
-      const nm = data.by.get(id)?.name || id;
-      action(`⌖ 查看「${nm}」的全部关系`, () => select({ kind: 'node', id }));
-    }
+    return card;
   }
 
-  function showNode(n) {
-    const rankText = n.loadRank >= 0 ? `第 ${n.loadRank + 1} 位加载` : '当前未启用';
-    body.append(make('h2', n.name), make('p', `Mod ID: ${n.id} · ${rankText}`));
-    if (n.blocker) badge('当前阻断项', 'conf');
-    else if (n.hardAlerts) badge('存在互斥关系', 'conf');
-    else if (n.overrideAlerts) badge('存在文件覆盖', 'over');
-    else badge('无冲突健康节点', 'ok');
+  function renderHardPair(e) {
+    const nA = data.by.get(e.from), nB = data.by.get(e.to);
+    const aActive = data.active.has(e.from), bActive = data.active.has(e.to);
+    const row = make('article', undefined, 'conflict-pair-card hard');
 
-    if (n.row.problem) body.append(make('p', n.row.problem, 'warning'));
+    const statusA = e.blocking ? '🔴 当前同时启用 · 阻断启动' : aActive ? '🟢 当前已保留启用' : '⚪ 因互斥已被自动移出';
+    const statusB = e.blocking ? '🔴 当前同时启用 · 阻断启动' : bActive ? '🟢 当前已保留启用' : '⚪ 因互斥已被自动移出';
 
+    const left = modCard(e.from, statusA, aActive ? 'kept' : 'dropped', actOnMod ? [
+      { label: aActive && !e.blocking ? '✓ 继续保留它' : `✓ 只保留「${nA?.name || e.from}」`, primary: !aActive || e.blocking, onClick: () => actOnMod('resolve_pair', e.from, e.to) }
+    ] : []);
+
+    const bridge = make('div', undefined, 'pair-bridge hard');
+    bridge.append(
+      make('span', e.blocking ? '⚡ 互斥阻断（必须二选一）' : '⚡ 作者声明功能互斥', 'bridge-tag hard'),
+      make('div', '════════ ✕ ════════', 'bridge-line hard'),
+      make('small', e.blocking ? '两款模组不能共存，点左或点右保留其一即可' : '系统已自动为您保留其中一款，可随时点击切换')
+    );
+
+    const right = modCard(e.to, statusB, bActive ? 'kept' : 'dropped', actOnMod ? [
+      { label: bActive && !e.blocking ? '✓ 继续保留它' : `✓ 改为保留「${nB?.name || e.to}」`, primary: !bActive || e.blocking, onClick: () => actOnMod('resolve_pair', e.to, e.from) }
+    ] : []);
+
+    row.append(left, bridge, right);
+    return row;
+  }
+
+  function renderMissingReq(m) {
+    const row = make('article', undefined, 'conflict-pair-card hard');
+    const left = modCard(m.from, '⚠ 因缺少右侧前置而无法启用', 'dropped', actOnMod ? [
+      { label: '✕ 禁用此模组（不再提示）', primary: false, onClick: () => actOnMod('disable', m.from) }
+    ] : []);
+
+    const bridge = make('div', undefined, 'pair-bridge hard');
+    bridge.append(
+      make('span', '⚡ 缺少必需前置', 'bridge-tag hard'),
+      make('div', '──────── ✕ ───────▶', 'bridge-line hard'),
+      make('small', m.reason)
+    );
+
+    const rightActions = [];
+    if (actOnMod && m.disabledTarget) {
+      rightActions.push({ label: '✓ 重新启用此前置模组', primary: true, onClick: () => actOnMod('auto', m.to) });
+    } else if (actOnMod && m.missingTarget) {
+      rightActions.push({ label: '⚡ 自动拉取缺失前置', primary: true, onClick: () => actOnMod('fetch_deps') });
+    }
+    const right = modCard(m.to, m.disabledTarget ? '🔴 已被手动设为禁用' : '🔴 本地尚未安装该前置', 'dropped', rightActions);
+    row.append(left, bridge, right);
+    return row;
+  }
+
+  function renderOrderPair(e) {
+    const loserId = e.loser || e.from;
+    const winnerId = e.winner || e.to;
+    const nLose = data.by.get(loserId);
+
+    const wrapper = make('article', undefined, 'conflict-pair-wrap');
+    const row = make('div', undefined, 'conflict-pair-card over');
+
+    const loseActions = [];
+    if (actOnMod && !e.orderLocked) {
+      loseActions.push({
+        label: `⚡ 调到后面让「${nLose?.name || loserId}」生效`,
+        primary: true,
+        onClick: () => actOnMod('swap_order', loserId, winnerId)
+      });
+    }
     if (actOnMod) {
-      if (settings.get(n.id) !== 'off') {
-        action(n.blocker ? '✕ 禁用此阻断模组（恢复绿灯开玩）' : '✕ 禁用此模组', () => actOnMod('disable', n.id), 'probe-row resolve-btn');
-      } else {
-        action('↺ 恢复启用此模组', () => actOnMod('auto', n.id), 'probe-row resolve-btn');
-      }
+      loseActions.push({ label: '✕ 禁用它', primary: false, onClick: () => actOnMod('disable', loserId) });
     }
-    action('在主列表中定位此模组 ↗', () => openMod(n.id));
 
-    const conflictEdges = data.edges.filter(e => e.conflict && (e.from === n.id || e.to === n.id));
-    const depEdges = data.edges.filter(e => !e.conflict && (e.from === n.id || e.to === n.id));
+    const left = modCard(
+      loserId,
+      `排在前面 · 重叠的「${e.domain}」被右方覆盖`,
+      'overridden',
+      loseActions
+    );
 
-    if (conflictEdges.length) {
-      body.append(make('h3', `相关的冲突与覆盖（${conflictEdges.length}）`));
-      for (const e of conflictEdges) {
-        const otherId = e.from === n.id ? e.to : e.from;
-        const otherName = data.by.get(otherId)?.name || otherId;
-        const tag = e.hard ? '互斥' : `同改${e.domain}`;
-        action(`[${tag}] 与「${otherName}」`, () => select({ kind: 'edge', id: e.key }));
-      }
-    }
-    if (depEdges.length) {
-      body.append(make('h3', `前置依赖关系（${depEdges.length}）`));
-      for (const e of depEdges) {
-        const r = e.rules[0];
-        const otherId = e.from === n.id ? e.to : e.from;
-        const otherName = data.by.get(otherId)?.name || otherId;
-        const desc = r?.from === n.id ? `${ruleNames[r.type]}「${otherName}」` : `被「${otherName}」所依赖`;
-        action(`→ ${desc}`, () => select({ kind: 'node', id: otherId }));
-      }
-    }
+    const bridge = make('div', undefined, 'pair-bridge over');
+    bridge.append(
+      make('span', `同改：${e.domain}（${e.files.length} 个文件）`, 'bridge-tag over'),
+      make('div', '───────────────▶', 'bridge-line over'),
+      make('small', e.orderLocked
+        ? '🔒 顺序已由依赖规则固定：右方为补丁/扩展，必须排在后面覆盖左方才能正常运作'
+        : '⚠ 顺序敏感关系：当前排列可正常进游戏，右方修改生效；若调换先后顺序，生效方就会互换')
+    );
+
+    const right = modCard(
+      winnerId,
+      `★ 排在后面 · 它的「${e.domain}」修改最终生效`,
+      'winner',
+      actOnMod ? [{ label: '✕ 禁用它', primary: false, onClick: () => actOnMod('disable', winnerId) }] : []
+    );
+
+    row.append(left, bridge, right);
+    wrapper.append(row);
+
+    const det = make('details', undefined, 'pair-files-drawer');
+    det.append(make('summary', `查看重叠的具体文件路径（${e.files.length} 个文件）`));
+    const fileBox = make('div', e.files.map(f => f.key).join('\n'), 'file-entry');
+    det.append(fileBox);
+    wrapper.append(det);
+
+    return wrapper;
   }
 
-  function renderProbe() {
-    body.replaceChildren();
-    renderNavList();
-    if (!data) return;
-    if (!probe) {
-      body.append(
-        make('h2', '点击左侧列表或中间节点查看详情'),
-        make('p', '• 左侧导航栏已为您汇总所有「互斥阻断」与「同路径功能覆盖」。'),
-        make('p', '• 中间直线代表加载先后顺序：上方先加载，下方后加载（同名文件以下方模组为准）。')
+  function renderBoard() {
+    const board = get('conflict-board');
+    if (!board || !data) return;
+    board.replaceChildren();
+
+    const showHard = filterMode === 'all' || filterMode === 'hard';
+    const showOrder = filterMode === 'all' || filterMode === 'order';
+    const hardCount = data.hardConflicts.length + data.missingReqConflicts.length;
+    const orderCount = data.orderConflicts.length;
+
+    if ((showHard ? hardCount : 0) + (showOrder ? orderCount : 0) === 0) {
+      const empty = make('div', undefined, 'zero-conflict-box');
+      empty.append(
+        make('strong', '✓ 当前筛选范围内没有任何模组冲突关系'),
+        make('p', '所有正常运行且互不干扰的模组已自动隐藏，无需您操心。可直接返回主界面一键开玩！')
       );
+      board.append(empty);
       return;
     }
-    if (probe.kind === 'edge') {
-      const e = data.edges.find(x => x.key === probe.id);
-      if (e) { showEdge(e); return; }
-    } else if (probe.kind === 'node') {
-      const n = data.by.get(probe.id);
-      if (n) { showNode(n); return; }
-    }
-    probe = null;
-    renderProbe();
-  }
 
-  function select(ref) {
-    probe = ref;
-    graph.probe(ref);
-    renderProbe();
+    if (showHard && hardCount > 0) {
+      const sec = make('section', undefined, 'conflict-section');
+      sec.append(
+        make('h3', `🔴 硬冲突与缺失前置（共 ${hardCount} 组 · 不能同时生效）`, 'conflict-sec-title hard'),
+        make('p', '以下模组之间存在硬互斥或缺少前置。正常无冲突的模组已全部隐藏，您只需处理下面这几组：', 'conflict-sec-desc')
+      );
+      for (const m of data.missingReqConflicts) sec.append(renderMissingReq(m));
+      for (const e of data.hardConflicts) sec.append(renderHardPair(e));
+      board.append(sec);
+    }
+
+    if (showOrder && orderCount > 0) {
+      const sec = make('section', undefined, 'conflict-section');
+      sec.append(
+        make('h3', `🟠 顺序敏感型覆盖关系（共 ${orderCount} 组 · 当前排列可运行，但先后顺序决定谁生效）`, 'conflict-sec-title over'),
+        make('p', '为什么有些模组当前不报错但其实有关系？因为它们修改了同一批文件——排在右边的后加载模组覆盖了左边。如果您发现左边模组的部分功能没生效，点击「调到后面」即可切换生效方：', 'conflict-sec-desc')
+      );
+      for (const e of data.orderConflicts) sec.append(renderOrderPair(e));
+      board.append(sec);
+    }
   }
 
   function refresh(rows, evidence, overlaps, order, choices, label, version, solver) {
     data = makeAtlas(rows, evidence, overlaps, order, solver, choices);
-    settings = new Map(choices);
-    const hardEdges = data.edges.filter(e => e.conflict && e.hard);
-    const overEdges = data.edges.filter(e => e.override && !e.hard);
+    const hardCount = data.hardConflicts.length + data.missingReqConflicts.length;
+    const orderCount = data.orderConflicts.length;
 
-    get('m-hard').textContent = hardEdges.length;
-    get('m-hard').classList.toggle('has-alert', hardEdges.length > 0);
-    get('m-override').textContent = overEdges.length;
-    get('m-active').textContent = order ? order.length : '阻断';
-    get('context').textContent = `${label} · Build ${version}`;
-
-    // Automatically focus conflict-only view if conflicts/overrides exist, else show active spine
-    if (!hardEdges.length && !overEdges.length && graph.getScope() === 'conflicts') {
-      setScopeMode('active');
-    } else if ((hardEdges.length || overEdges.length) && !probe) {
-      setScopeMode('conflicts');
-    }
-
-    // Keep current probe if valid; otherwise auto-select the #1 conflict/override so user sees solution immediately!
-    const probeValid = probe && (
-      (probe.kind === 'node' && data.by.has(probe.id)) ||
-      (probe.kind === 'edge' && data.edges.some(e => e.key === probe.id && e.conflict))
-    );
-    if (!probeValid) {
-      const firstIssue = hardEdges[0] || overEdges[0];
-      probe = firstIssue ? { kind: 'edge', id: firstIssue.key } : (data.order[0] ? { kind: 'node', id: data.order[0] } : null);
-    }
-
-    graph.set(data);
-    graph.probe(probe);
-    renderProbe();
+    get('m-hard').textContent = hardCount;
+    get('m-hard').classList.toggle('has-alert', hardCount > 0);
+    get('m-override').textContent = orderCount;
+    get('context').textContent = `${label} · Build ${version} · 已自动隐藏 ${ Math.max(0, rows.length - data.conflictNodes.length) } 个无冲突正常模组`;
+    renderBoard();
   }
-
-  get('zoom-in').onclick = () => graph.zoom(1.18);
-  get('zoom-out').onclick = () => graph.zoom(1 / 1.18);
-  get('fit').onclick = graph.fit;
 
   return {
     refresh,
     say,
-    select,
-    reset() {
-      probe = null;
-      setScopeMode('conflicts');
-      graph.fit();
-    }
+    select() {},
+    reset() { filterMode = 'all'; }
   };
 }
 
@@ -1891,7 +1860,7 @@ const relations = {requires:'需要',clashes:'互斥',before:'先于',after:'晚
 const status = text => {el('status').textContent = text; if(text)monitor?.say(text);};
 const empty = () => ({infos:[],paths:[],active:[],maps:[],rules:[],choices:[],groups:'',version:'41.78.16',label:'本地工作台',native:null,workshop:{}});
 let state=empty(), rows=[], evidence=[], focus='', solution=null, generation=0;
-let overlaps = () => new Map(), lastSolve=null, lastPreflight=null;
+let overlaps = () => new Map(), modCategories = new Map(), collapsedCategories = new Set(), lastSolve=null, lastPreflight=null;
 let monitor=null, recalcTimer, envBridge=null, desktopState=null, portableBisect=null, lastLogClues=[];
 
 // Portable multi-profile & Git-like atomic commit store (works even offline without server)
@@ -1948,6 +1917,10 @@ function refreshProfileSelect(serverProfiles = null) {
 }
 
 function handleGraphAction(kind, idA, idB) {
+  if (kind === 'fetch_deps') {
+    applyQuickFix({ kind: 'fetch_deps', ids: lastSolve?.missingDeps?.map(d => d.id) || [] });
+    return;
+  }
   const prefs = new Map(state.choices);
   if (kind === 'disable') {
     prefs.set(idA, 'off');
@@ -1974,12 +1947,18 @@ function openRelations(id){
   if(!el('relation').open)el('relation').showModal();
 }
 function updateGraph(){
+  if (rows.length) {
+    const summary = makeAtlas(rows, evidence, overlaps, solution, lastSolve, state.choices);
+    el('graph-open').textContent = summary.totalIssues > 0 ? `查看冲突模组关系（${summary.totalIssues} 组）` : '查看冲突模组关系（0 冲突）';
+  } else {
+    el('graph-open').textContent = '查看冲突模组关系';
+  }
   if(el('graph-view').open)monitor?.refresh(rows,evidence,overlaps,solution,state.choices,state.label,state.version,lastSolve);
 }
 el('graph-open').onclick=()=>{
   el('graph-view').showModal();
   monitor??=setupTelemetry(id=>{
-    el('graph-view').close();el('filter').value='all';el('search').value=id;renderRows();
+    el('graph-view').close();el('filter').value='all';el('cat-filter').value='all';el('search').value=id;renderRows();
     el('mods').querySelector('select')?.focus();
   }, handleGraphAction);
   updateGraph();
@@ -2019,6 +1998,19 @@ function rebuild() {
   } catch(e){scanError=e.message;}
   el('source').textContent=`[${activeProfileName}] `+state.label+' · 已识别 '+rows.filter(r=>!r.missing).length+' 个模组 · 原配置 '+state.active.length+' 项 · '+rows.filter(r=>r.missing).length+' 项缺少文件';
   overlaps=mediaIndex(rows,state.paths||[]);
+  modCategories=classifyModCatalog(rows,overlaps);
+  const catSel = el('cat-filter'), prevCat = catSel.value || 'all';
+  const catCounts = new Map();
+  for (const r of rows) {
+    const cid = modCategories.get(r.id) || 'gameplay';
+    catCounts.set(cid, (catCounts.get(cid) || 0) + 1);
+  }
+  catSel.replaceChildren(new Option('全部功能大类', 'all'));
+  for (const c of MOD_CATEGORIES) {
+    const cnt = catCounts.get(c.id) || 0;
+    if (cnt > 0) catSel.add(new Option(`${c.label} (${cnt})`, c.id));
+  }
+  catSel.value = [...catSel.options].some(o => o.value === prevCat) ? prevCat : 'all';
   el('version').value=state.version; el('version').disabled=!!state.native;
   el('groups').value=state.groups;
   el('ids').replaceChildren(...rows.map(r=>new Option(r.id,r.id)));
@@ -2094,7 +2086,7 @@ function renderReadiness() {
     fixes.append(btn);
   }
   if (rep.level === 'blocked' && rows.length) {
-    const openGraphBtn = node('button', '⌖ 在冲突红线图谱中点掉红点');
+    const openGraphBtn = node('button', '⌖ 查看冲突模组关系并一键二选一');
     openGraphBtn.onclick = () => el('graph-open').click();
     fixes.append(openGraphBtn);
   }
@@ -2260,8 +2252,9 @@ el('profile-clone').onclick = () => {
 function renderRows() {
   const q=el('search').value.toLowerCase(), choices=new Map(state.choices);
   const out=document.createDocumentFragment();
-  const selected=new Set(solution||[]), mode=el('filter').value;
+  const selected=new Set(solution||[]), mode=el('filter').value, catMode=el('cat-filter').value;
   const filtered=rows.filter(r=>{
+    if(catMode!=='all' && (modCategories.get(r.id)||'gameplay')!==catMode) return false;
     if(!(r.id+' '+r.name).toLowerCase().includes(q))return false;
     if(mode==='all')return true;
     if(!solution)return false;
@@ -2270,19 +2263,58 @@ function renderRows() {
   el('library-count').textContent=filtered.length===rows.length?rows.length+' 个模组':filtered.length+' / '+rows.length+' 个模组';
   el('empty-list').hidden=rows.length>0;el('no-match').hidden=!rows.length||!!filtered.length;
   const autoSet = new Set(lastSolve?.autoDeps || []);
-  for(const r of filtered) {
-    const tr=node('tr'), td=node('td'), title=node('button',r.name,'mod');
-    title.title='查看 '+r.id+' 的关系';title.onclick=()=>openRelations(r.id);
-    td.append(title,node('span',r.id+(r.modVersion?' v'+r.modVersion:'')+(r.on?' · 原已启用':'')+(r.problem?' · '+r.problem:''),'id'));
-    const cell=node('td'), s=node('select');s.setAttribute('aria-label',r.id+' 保留设置');
-    for(const [key,label] of Object.entries(levels))s.add(new Option(label,key));
-    s.value=choices.get(r.id)||'auto';
-    s.onchange=()=>{const map=new Map(state.choices);map.set(r.id,s.value);state.choices=[...map];recordLocalCommit(`${r.name} 设为「${levels[s.value]}」`);solve();const next=Array.from(el('mods').querySelectorAll('select')).find(sel=>sel.getAttribute('aria-label')===r.id+' 保留设置');(next||el('filter')).focus({preventScroll:true});};
-    const kept=selected.has(r.id);
-    const labelText=r.missing?'缺文件':!solution?'待定':kept?(autoSet.has(r.id)?'自动补全前置':r.on?'保留':'新增'):(r.on?'自动移出':'未入选');
-    const st=node('td',labelText,'decision');
-    if(kept)st.classList.add('included');if(r.missing||(!kept&&r.on&&solution))st.classList.add('removed');
-    cell.append(s);tr.append(td,cell,st);out.append(tr);
+
+  // Group downloaded mods cleanly by Functional Category
+  const byCategory = new Map(MOD_CATEGORIES.map(c => [c.id, []]));
+  for (const r of filtered) {
+    const cid = modCategories.get(r.id) || 'gameplay';
+    if (!byCategory.has(cid)) byCategory.set(cid, []);
+    byCategory.get(cid).push(r);
+  }
+
+  for (const cat of MOD_CATEGORIES) {
+    const groupRows = byCategory.get(cat.id) || [];
+    if (!groupRows.length) continue;
+    const isCollapsed = !q && catMode === 'all' && collapsedCategories.has(cat.id);
+    const activeInCat = groupRows.filter(r => selected.has(r.id)).length;
+
+    const headTr = node('tr', undefined, 'cat-group-row');
+    const headTd = node('td');
+    headTd.colSpan = 3;
+    const headBtn = node('button', undefined, 'cat-group-toggle');
+    headBtn.type = 'button';
+    headBtn.append(
+      node('span', isCollapsed ? '▸' : '▾', 'cat-caret'),
+      createCategoryBadge(cat.id, { compact: false }),
+      node('span', `共 ${groupRows.length} 项` + (solution ? ` · 已启用 ${activeInCat} 项` : ''), 'cat-group-meta')
+    );
+    headBtn.onclick = () => {
+      if (collapsedCategories.has(cat.id)) collapsedCategories.delete(cat.id);
+      else collapsedCategories.add(cat.id);
+      renderRows();
+    };
+    headTd.append(headBtn);
+    headTr.append(headTd);
+    out.append(headTr);
+
+    if (isCollapsed) continue;
+
+    for (const r of groupRows) {
+      const tr=node('tr'), td=node('td'), titleWrap=node('div',undefined,'mod-title-line');
+      const title=node('button',r.name,'mod');
+      title.title='查看 '+r.id+' 的关系';title.onclick=()=>openRelations(r.id);
+      titleWrap.append(createCategoryBadge(cat.id, { compact: true }), title);
+      td.append(titleWrap,node('span',r.id+(r.modVersion?' v'+r.modVersion:'')+(r.on?' · 原已启用':'')+(r.problem?' · '+r.problem:''),'id'));
+      const cell=node('td'), s=node('select');s.setAttribute('aria-label',r.id+' 保留设置');
+      for(const [key,label] of Object.entries(levels))s.add(new Option(label,key));
+      s.value=choices.get(r.id)||'auto';
+      s.onchange=()=>{const map=new Map(state.choices);map.set(r.id,s.value);state.choices=[...map];recordLocalCommit(`${r.name} 设为「${levels[s.value]}」`);solve();const next=Array.from(el('mods').querySelectorAll('select')).find(sel=>sel.getAttribute('aria-label')===r.id+' 保留设置');(next||el('filter')).focus({preventScroll:true});};
+      const kept=selected.has(r.id);
+      const labelText=r.missing?'缺文件':!solution?'待定':kept?(autoSet.has(r.id)?'自动补全前置':r.on?'保留':'新增'):(r.on?'自动移出':'未入选');
+      const st=node('td',labelText,'decision');
+      if(kept)st.classList.add('included');if(r.missing||(!kept&&r.on&&solution))st.classList.add('removed');
+      cell.append(s);tr.append(td,cell,st);out.append(tr);
+    }
   }
   el('mods').replaceChildren(out);
 }
@@ -2323,26 +2355,31 @@ el('addRule').onclick=()=>{
 el('version').oninput=e=>{state.version=e.target.value.trim();rebuild();};
 el('search').oninput=renderRows;
 el('filter').onchange=renderRows;
+el('cat-filter').onchange=renderRows;
 el('groups').oninput=e=>{state.groups=e.target.value;invalidate();renderRows();status('正在更新玩法要求…');recalcTimer=setTimeout(solve,220);};
-function reset(){monitor?.reset();generation++;el('filter').value='all';state=empty();el('search').value='';portableBisect=null;}
+function reset(){monitor?.reset();generation++;el('filter').value='all';el('cat-filter').value='all';collapsedCategories.clear();state=empty();el('search').value='';portableBisect=null;}
 el('clear').onclick=()=>{if(!rows.length||confirm('清空当前工作台？已导出的锁文件与提交仍可恢复。')){el('settings').close();reset();rebuild();}};
 el('demo').onclick=()=>{
   if(rows.length&&!confirm('用示例替换当前工作台？'))return;
-  reset();state.label='车辆与骨骼覆盖示例';state.active=['RoadA','RoadB','HDModel','TacAnim'];
+  reset();state.label='多分类与冲突覆盖示例';state.active=['RoadA','RoadB','HDModel','TacAnim','RavenMap','SurvivalCN'];
   state.infos=[
-    {path:'示例/mods/Core/mod.info',text:'id=Core\nname=公共车辆前置框架\nmodversion=1.4.0'},
+    {path:'示例/mods/Core/mod.info',text:'id=Core\nname=TsarsLib 公共前置框架\nmodversion=1.4.0'},
+    {path:'示例/mods/RavenMap/mod.info',text:'id=RavenMap\nname=渡鸦溪谷大型地图扩展\nmodversion=2.0'},
     {path:'示例/mods/RoadA/mod.info',text:'id=RoadA\nname=肯塔基重型装甲车包\nmodversion=2.1\nrequire=Core\nincompatible=RoadB'},
-    {path:'示例/mods/RoadB/mod.info',text:'id=RoadB\nname=复古跑车扩展包\nmodversion=1.8\nrequire=Core'},
-    {path:'示例/mods/HDModel/mod.info',text:'id=HDModel\nname=高清人物模型美化\nmodversion=3.0'},
-    {path:'示例/mods/TacAnim/mod.info',text:'id=TacAnim\nname=战术持枪动作包\nmodversion=1.2'}
+    {path:'示例/mods/RoadB/mod.info',text:'id=RoadB\nname=复古跑车改装扩展包\nmodversion=1.8\nrequire=Core'},
+    {path:'示例/mods/HDModel/mod.info',text:'id=HDModel\nname=高清人物模型与服饰美化\nmodversion=3.0'},
+    {path:'示例/mods/TacAnim/mod.info',text:'id=TacAnim\nname=战术持枪动作姿态包\nmodversion=1.2'},
+    {path:'示例/mods/SurvivalCN/mod.info',text:'id=SurvivalCN\nname=全模组简体中文汉化补丁\nmodversion=1.0'}
   ];
   state.paths=[
+    '示例/mods/RavenMap/media/maps/RavenCreek/world_30_25.lotpack',
     '示例/mods/HDModel/media/anims_x/bob/skeleton_aim.anim',
-    '示例/mods/TacAnim/media/anims_x/bob/skeleton_aim.anim'
+    '示例/mods/TacAnim/media/anims_x/bob/skeleton_aim.anim',
+    '示例/mods/SurvivalCN/media/lua/shared/Translate/CN/UI_CN.txt'
   ];
   state.choices=[['RoadA','high'],['RoadB','low']];
   rebuild();
-  recordLocalCommit('载入车辆互斥与骨骼动作示例');
+  recordLocalCommit('载入多分类与冲突覆盖示例');
 };
 async function readInput(input,fn){
   const files=Array.from(input.files), ticket=generation;input.value='';
@@ -2488,8 +2525,11 @@ function renderPlan(){
 
   solution.forEach((id,i)=>{
     const row=by.get(id),li=node('li'),info=node('div'),buttons=node('div',undefined,'order-buttons');
+    const titleWrap=node('div',undefined,'mod-title-line');
+    const catId=modCategories.get(id)||'gameplay';
     const name=node('button',row.name,'mod');name.onclick=()=>openRelations(id);
-    info.append(name,node('small',(row.name===id?'':id)+(lastSolve.autoDeps?.includes(id)?' · 自动补全前置':'')));
+    titleWrap.append(createCategoryBadge(catId, { compact: true }), name);
+    info.append(titleWrap,node('small',(row.name===id?'':id)+(lastSolve.autoDeps?.includes(id)?' · 自动补全前置':'')));
     for(const [offset,glyph,label] of [[-1,'↑','上移'],[1,'↓','下移']]){
       const btn=node('button',glyph);btn.setAttribute('aria-label',label+' '+id);btn.title=label;btn.disabled=i+offset<0||i+offset>=solution.length;
       btn.onclick=()=>stepOrder(i,offset);buttons.append(btn);

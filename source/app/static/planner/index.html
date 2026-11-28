@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="planner.css">
 </head>
 <body><main class="planner-home">
-<header class="plan-header"><div><h1>模组声明式环境与组合规划器</h1><p>把确定性留给算法，把容错率留给文件系统，把一键开玩留给玩家。</p></div><div class="header-actions"><button id="graph-open" disabled>查看主干与冲突图谱</button><button id="workspace-options">工作台选项</button></div></header>
+<header class="plan-header"><div><h1>模组声明式环境与组合规划器</h1><p>把确定性留给算法，把容错率留给文件系统，把一键开玩留给玩家。</p></div><div class="header-actions"><button id="graph-open" disabled>查看冲突模组关系</button><button id="workspace-options">工作台选项</button></div></header>
 <section class="imports" aria-label="配置隔离与模组来源">
 <label class="version">配置流派 <select id="portable-profile" aria-label="隔离配置流派"><option value="默认玩法">默认玩法</option><option value="原版画质增强">原版画质增强</option><option value="魔改爽玩">魔改爽玩</option></select></label>
 <button id="profile-new" title="新建独立配置流派">＋ 新建流派</button>
@@ -47,8 +47,8 @@
 </div></details>
 </div>
 <div class="plan-columns"><section class="library panel" aria-labelledby="library-title">
-<header><h2 id="library-title">模组列表</h2><span id="library-count"></span></header>
-<div class="tools"><input type="search" id="search" aria-label="查找模组" placeholder="查找名称或 Mod ID"><label>显示 <select id="filter"><option value="all">全部模组</option><option value="in">入选</option><option value="out">未入选</option><option value="changed">与原配置有变化</option></select></label></div>
+<header><h2 id="library-title">已下载模组（按功能大类排列）</h2><span id="library-count"></span></header>
+<div class="tools"><input type="search" id="search" aria-label="查找模组" placeholder="查找名称或 Mod ID"><label>大类 <select id="cat-filter"><option value="all">全部功能大类</option></select></label><label>状态 <select id="filter"><option value="all">全部模组</option><option value="in">已启用</option><option value="out">未启用</option><option value="changed">与原配置有变化</option></select></label></div>
 <div class="list-scroll"><table><thead><tr><th>模组</th><th>保留偏好</th><th>规划结果</th></tr></thead><tbody id="mods"></tbody></table><div id="empty-list"><p>选择 Steam 的 108600 目录或本地 mods 目录，开始规划。</p><button id="demo">试用车辆互斥示例</button></div><p id="no-match" hidden>没有符合筛选条件的模组。</p></div>
 <details id="advanced"><summary>玩法要求与手动规则</summary><label>每行至少启用一个模组 ID，多个候选用逗号分隔<textarea id="groups" placeholder="VehiclePackA, VehiclePackB"></textarea></label><details><summary>添加手动规则</summary><div class="controls"><label>模组 ID<input id="left" list="ids"></label><label>关系<select id="ruleType"><option value="clashes">与之互斥</option><option value="requires">需要</option><option value="after">在其后加载</option></select></label><label>目标 ID<input id="right" list="ids"></label><button id="addRule">添加规则</button></div><div id="manual"></div></details><datalist id="ids"></datalist></details>
 </section>
@@ -56,46 +56,18 @@
 <p id="status" role="status"></p><div id="result"></div><footer><button class="primary-pick" id="export" disabled>导出 PZMM 配置</button></footer></section></div></main>
 <dialog id="settings" class="plan-dialog"><div class="dialog-head"><h2>工作台选项</h2><button data-close aria-label="关闭选项">×</button></div><div class="option-list"><button id="save">保存工作台</button><label class="pick">恢复工作台<input id="restore" type="file" accept=".json"></label><button id="small-demo">载入车辆示例</button><button id="atlas-demo">载入大型示例</button><button id="clear">清空工作台</button></div></dialog>
 <dialog id="relation" class="plan-dialog"><div class="dialog-head"><h2 id="focus">关系详情</h2><button data-close aria-label="关闭详情">×</button></div><div id="edges"></div></dialog>
-<dialog id="graph-view" aria-label="模组冲突与覆盖关系蓝图"><header class="topbar">
-  <div class="brand"><span class="mark" aria-hidden="true">⌁</span> 模组冲突与覆盖检查器 <span class="slash">·</span> <span id="context"></span></div>
-  <div class="scope-tabs" role="group" aria-label="显示范围">
-    <button id="scope-conflict" class="active">仅看冲突与覆盖</button>
-    <button id="scope-active">全部启用模组</button>
+<dialog id="graph-view" aria-label="模组冲突关系视图"><header class="topbar">
+  <div class="brand"><span class="mark" aria-hidden="true">⌁</span> 冲突模组关系视图 <span class="slash">·</span> <span id="context"></span></div>
+  <div class="scope-tabs" role="group" aria-label="冲突类型筛选">
+    <button id="scope-all" class="active">全部冲突关系</button>
+    <button id="scope-hard">硬互斥与缺前置</button>
+    <button id="scope-order">顺序敏感覆盖</button>
   </div>
   <div class="meters" aria-label="冲突统计">
-    <span title="必须解决的互斥、缺前置或死锁"><small>阻断冲突</small><b id="m-hard" class="has-alert">0</b></span>
-    <span title="修改了相同功能文件的启用模组对"><small>功能覆盖</small><b id="m-override">0</b></span>
-    <span title="当前方案已启用的模组总数"><small>启用模组</small><b id="m-active">0</b></span>
-    <button id="close-graph" class="close-blueprint">返回规划列表 ×</button>
+    <span title="不能共存的互斥或缺少前置"><small>硬冲突</small><b id="m-hard" class="has-alert">0</b></span>
+    <span title="修改同一功能文件、先后顺序决定谁生效的关系"><small>顺序覆盖</small><b id="m-override">0</b></span>
+    <button id="close-graph" class="close-blueprint">返回主界面 ×</button>
   </div>
 </header>
-<div class="blueprint-grid">
-  <aside class="conflict-sidebar" aria-label="冲突与覆盖清单">
-    <header><small>问题与覆盖导航（点击定位）</small><span id="conflict-summary-count">0 项</span></header>
-    <div id="conflict-nav-list" class="conflict-nav-list"></div>
-  </aside>
-  <section class="stage relative overflow-hidden" aria-labelledby="graph-title">
-    <div class="spine-guide pointer-events-none">
-      <span id="graph-title">▲ 上方先加载（基础框架） ── 直线顺序即为加载次序 ── ▼ 下方后加载（同名文件优先生效）</span>
-    </div>
-    <canvas id="graph" tabindex="0" aria-label="模组冲突关系图。滚轮上下平移或缩放，点击节点或冲突连线查看解决方案。"></canvas>
-    <div id="annotations" class="annotations-layer"></div>
-    <div id="no-graph" hidden></div>
-    <div class="legend pointer-events-none">
-      <span><i class="dot-key red"></i>红色左弧：互斥 / 缺前置（阻断）</span>
-      <span><i class="dot-key amber"></i>橙色右弧：同改功能（箭头指向生效方）</span>
-      <span><i class="dot-key cyan"></i>青线：选中模组的前置依赖</span>
-    </div>
-    <div class="viewport-controls">
-      <button id="zoom-out" aria-label="缩小" title="缩小">−</button>
-      <output id="zoom">100%</output>
-      <button id="zoom-in" aria-label="放大" title="放大">+</button>
-      <button id="fit" title="复位视图" aria-label="复位视图">复位</button>
-    </div>
-  </section>
-  <aside id="inspector" class="inspector-pane" aria-label="冲突详情与一键处理">
-    <header><small>冲突原因与一键裁决</small></header>
-    <div id="probe-content"></div>
-  </aside>
-</div></dialog>
+<div id="conflict-board" class="conflict-board"></div></dialog>
 <script type="module" src="ui.mjs"></script></body></html>

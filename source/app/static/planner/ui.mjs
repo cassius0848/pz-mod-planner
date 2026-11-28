@@ -1,7 +1,8 @@
 import {connectEnvironment} from './environment.mjs';
-import {atlasExample} from './atlas-data.mjs';
+import {atlasExample,makeAtlas} from './atlas-data.mjs';
 import {setupTelemetry} from './telemetry.mjs';
 import {mediaIndex,summarizeSemanticOverlaps} from './overlaps.mjs';
+import {MOD_CATEGORIES,classifyModCatalog,createCategoryBadge} from './categories.mjs';
 import {plan,arrange} from './engine.mjs';
 import {makeRows,parseProfile,splitIds} from './catalog.mjs';
 import {runPreflightCheck,analyzeCrashLogText,createPortableBisect,computeSyncedMaps} from './preflight.mjs';
@@ -18,7 +19,7 @@ const relations = {requires:'需要',clashes:'互斥',before:'先于',after:'晚
 const status = text => {el('status').textContent = text; if(text)monitor?.say(text);};
 const empty = () => ({infos:[],paths:[],active:[],maps:[],rules:[],choices:[],groups:'',version:'41.78.16',label:'本地工作台',native:null,workshop:{}});
 let state=empty(), rows=[], evidence=[], focus='', solution=null, generation=0;
-let overlaps = () => new Map(), lastSolve=null, lastPreflight=null;
+let overlaps = () => new Map(), modCategories = new Map(), collapsedCategories = new Set(), lastSolve=null, lastPreflight=null;
 let monitor=null, recalcTimer, envBridge=null, desktopState=null, portableBisect=null, lastLogClues=[];
 
 // Portable multi-profile & Git-like atomic commit store (works even offline without server)
@@ -75,6 +76,10 @@ function refreshProfileSelect(serverProfiles = null) {
 }
 
 function handleGraphAction(kind, idA, idB) {
+  if (kind === 'fetch_deps') {
+    applyQuickFix({ kind: 'fetch_deps', ids: lastSolve?.missingDeps?.map(d => d.id) || [] });
+    return;
+  }
   const prefs = new Map(state.choices);
   if (kind === 'disable') {
     prefs.set(idA, 'off');
@@ -101,12 +106,18 @@ function openRelations(id){
   if(!el('relation').open)el('relation').showModal();
 }
 function updateGraph(){
+  if (rows.length) {
+    const summary = makeAtlas(rows, evidence, overlaps, solution, lastSolve, state.choices);
+    el('graph-open').textContent = summary.totalIssues > 0 ? `查看冲突模组关系（${summary.totalIssues} 组）` : '查看冲突模组关系（0 冲突）';
+  } else {
+    el('graph-open').textContent = '查看冲突模组关系';
+  }
   if(el('graph-view').open)monitor?.refresh(rows,evidence,overlaps,solution,state.choices,state.label,state.version,lastSolve);
 }
 el('graph-open').onclick=()=>{
   el('graph-view').showModal();
   monitor??=setupTelemetry(id=>{
-    el('graph-view').close();el('filter').value='all';el('search').value=id;renderRows();
+    el('graph-view').close();el('filter').value='all';el('cat-filter').value='all';el('search').value=id;renderRows();
     el('mods').querySelector('select')?.focus();
   }, handleGraphAction);
   updateGraph();
@@ -146,6 +157,19 @@ function rebuild() {
   } catch(e){scanError=e.message;}
   el('source').textContent=`[${activeProfileName}] `+state.label+' · 已识别 '+rows.filter(r=>!r.missing).length+' 个模组 · 原配置 '+state.active.length+' 项 · '+rows.filter(r=>r.missing).length+' 项缺少文件';
   overlaps=mediaIndex(rows,state.paths||[]);
+  modCategories=classifyModCatalog(rows,overlaps);
+  const catSel = el('cat-filter'), prevCat = catSel.value || 'all';
+  const catCounts = new Map();
+  for (const r of rows) {
+    const cid = modCategories.get(r.id) || 'gameplay';
+    catCounts.set(cid, (catCounts.get(cid) || 0) + 1);
+  }
+  catSel.replaceChildren(new Option('全部功能大类', 'all'));
+  for (const c of MOD_CATEGORIES) {
+    const cnt = catCounts.get(c.id) || 0;
+    if (cnt > 0) catSel.add(new Option(`${c.label} (${cnt})`, c.id));
+  }
+  catSel.value = [...catSel.options].some(o => o.value === prevCat) ? prevCat : 'all';
   el('version').value=state.version; el('version').disabled=!!state.native;
   el('groups').value=state.groups;
   el('ids').replaceChildren(...rows.map(r=>new Option(r.id,r.id)));
@@ -221,7 +245,7 @@ function renderReadiness() {
     fixes.append(btn);
   }
   if (rep.level === 'blocked' && rows.length) {
-    const openGraphBtn = node('button', '⌖ 在冲突红线图谱中点掉红点');
+    const openGraphBtn = node('button', '⌖ 查看冲突模组关系并一键二选一');
     openGraphBtn.onclick = () => el('graph-open').click();
     fixes.append(openGraphBtn);
   }
@@ -387,8 +411,9 @@ el('profile-clone').onclick = () => {
 function renderRows() {
   const q=el('search').value.toLowerCase(), choices=new Map(state.choices);
   const out=document.createDocumentFragment();
-  const selected=new Set(solution||[]), mode=el('filter').value;
+  const selected=new Set(solution||[]), mode=el('filter').value, catMode=el('cat-filter').value;
   const filtered=rows.filter(r=>{
+    if(catMode!=='all' && (modCategories.get(r.id)||'gameplay')!==catMode) return false;
     if(!(r.id+' '+r.name).toLowerCase().includes(q))return false;
     if(mode==='all')return true;
     if(!solution)return false;
@@ -397,19 +422,58 @@ function renderRows() {
   el('library-count').textContent=filtered.length===rows.length?rows.length+' 个模组':filtered.length+' / '+rows.length+' 个模组';
   el('empty-list').hidden=rows.length>0;el('no-match').hidden=!rows.length||!!filtered.length;
   const autoSet = new Set(lastSolve?.autoDeps || []);
-  for(const r of filtered) {
-    const tr=node('tr'), td=node('td'), title=node('button',r.name,'mod');
-    title.title='查看 '+r.id+' 的关系';title.onclick=()=>openRelations(r.id);
-    td.append(title,node('span',r.id+(r.modVersion?' v'+r.modVersion:'')+(r.on?' · 原已启用':'')+(r.problem?' · '+r.problem:''),'id'));
-    const cell=node('td'), s=node('select');s.setAttribute('aria-label',r.id+' 保留设置');
-    for(const [key,label] of Object.entries(levels))s.add(new Option(label,key));
-    s.value=choices.get(r.id)||'auto';
-    s.onchange=()=>{const map=new Map(state.choices);map.set(r.id,s.value);state.choices=[...map];recordLocalCommit(`${r.name} 设为「${levels[s.value]}」`);solve();const next=Array.from(el('mods').querySelectorAll('select')).find(sel=>sel.getAttribute('aria-label')===r.id+' 保留设置');(next||el('filter')).focus({preventScroll:true});};
-    const kept=selected.has(r.id);
-    const labelText=r.missing?'缺文件':!solution?'待定':kept?(autoSet.has(r.id)?'自动补全前置':r.on?'保留':'新增'):(r.on?'自动移出':'未入选');
-    const st=node('td',labelText,'decision');
-    if(kept)st.classList.add('included');if(r.missing||(!kept&&r.on&&solution))st.classList.add('removed');
-    cell.append(s);tr.append(td,cell,st);out.append(tr);
+
+  // Group downloaded mods cleanly by Functional Category
+  const byCategory = new Map(MOD_CATEGORIES.map(c => [c.id, []]));
+  for (const r of filtered) {
+    const cid = modCategories.get(r.id) || 'gameplay';
+    if (!byCategory.has(cid)) byCategory.set(cid, []);
+    byCategory.get(cid).push(r);
+  }
+
+  for (const cat of MOD_CATEGORIES) {
+    const groupRows = byCategory.get(cat.id) || [];
+    if (!groupRows.length) continue;
+    const isCollapsed = !q && catMode === 'all' && collapsedCategories.has(cat.id);
+    const activeInCat = groupRows.filter(r => selected.has(r.id)).length;
+
+    const headTr = node('tr', undefined, 'cat-group-row');
+    const headTd = node('td');
+    headTd.colSpan = 3;
+    const headBtn = node('button', undefined, 'cat-group-toggle');
+    headBtn.type = 'button';
+    headBtn.append(
+      node('span', isCollapsed ? '▸' : '▾', 'cat-caret'),
+      createCategoryBadge(cat.id, { compact: false }),
+      node('span', `共 ${groupRows.length} 项` + (solution ? ` · 已启用 ${activeInCat} 项` : ''), 'cat-group-meta')
+    );
+    headBtn.onclick = () => {
+      if (collapsedCategories.has(cat.id)) collapsedCategories.delete(cat.id);
+      else collapsedCategories.add(cat.id);
+      renderRows();
+    };
+    headTd.append(headBtn);
+    headTr.append(headTd);
+    out.append(headTr);
+
+    if (isCollapsed) continue;
+
+    for (const r of groupRows) {
+      const tr=node('tr'), td=node('td'), titleWrap=node('div',undefined,'mod-title-line');
+      const title=node('button',r.name,'mod');
+      title.title='查看 '+r.id+' 的关系';title.onclick=()=>openRelations(r.id);
+      titleWrap.append(createCategoryBadge(cat.id, { compact: true }), title);
+      td.append(titleWrap,node('span',r.id+(r.modVersion?' v'+r.modVersion:'')+(r.on?' · 原已启用':'')+(r.problem?' · '+r.problem:''),'id'));
+      const cell=node('td'), s=node('select');s.setAttribute('aria-label',r.id+' 保留设置');
+      for(const [key,label] of Object.entries(levels))s.add(new Option(label,key));
+      s.value=choices.get(r.id)||'auto';
+      s.onchange=()=>{const map=new Map(state.choices);map.set(r.id,s.value);state.choices=[...map];recordLocalCommit(`${r.name} 设为「${levels[s.value]}」`);solve();const next=Array.from(el('mods').querySelectorAll('select')).find(sel=>sel.getAttribute('aria-label')===r.id+' 保留设置');(next||el('filter')).focus({preventScroll:true});};
+      const kept=selected.has(r.id);
+      const labelText=r.missing?'缺文件':!solution?'待定':kept?(autoSet.has(r.id)?'自动补全前置':r.on?'保留':'新增'):(r.on?'自动移出':'未入选');
+      const st=node('td',labelText,'decision');
+      if(kept)st.classList.add('included');if(r.missing||(!kept&&r.on&&solution))st.classList.add('removed');
+      cell.append(s);tr.append(td,cell,st);out.append(tr);
+    }
   }
   el('mods').replaceChildren(out);
 }
@@ -450,26 +514,31 @@ el('addRule').onclick=()=>{
 el('version').oninput=e=>{state.version=e.target.value.trim();rebuild();};
 el('search').oninput=renderRows;
 el('filter').onchange=renderRows;
+el('cat-filter').onchange=renderRows;
 el('groups').oninput=e=>{state.groups=e.target.value;invalidate();renderRows();status('正在更新玩法要求…');recalcTimer=setTimeout(solve,220);};
-function reset(){monitor?.reset();generation++;el('filter').value='all';state=empty();el('search').value='';portableBisect=null;}
+function reset(){monitor?.reset();generation++;el('filter').value='all';el('cat-filter').value='all';collapsedCategories.clear();state=empty();el('search').value='';portableBisect=null;}
 el('clear').onclick=()=>{if(!rows.length||confirm('清空当前工作台？已导出的锁文件与提交仍可恢复。')){el('settings').close();reset();rebuild();}};
 el('demo').onclick=()=>{
   if(rows.length&&!confirm('用示例替换当前工作台？'))return;
-  reset();state.label='车辆与骨骼覆盖示例';state.active=['RoadA','RoadB','HDModel','TacAnim'];
+  reset();state.label='多分类与冲突覆盖示例';state.active=['RoadA','RoadB','HDModel','TacAnim','RavenMap','SurvivalCN'];
   state.infos=[
-    {path:'示例/mods/Core/mod.info',text:'id=Core\nname=公共车辆前置框架\nmodversion=1.4.0'},
+    {path:'示例/mods/Core/mod.info',text:'id=Core\nname=TsarsLib 公共前置框架\nmodversion=1.4.0'},
+    {path:'示例/mods/RavenMap/mod.info',text:'id=RavenMap\nname=渡鸦溪谷大型地图扩展\nmodversion=2.0'},
     {path:'示例/mods/RoadA/mod.info',text:'id=RoadA\nname=肯塔基重型装甲车包\nmodversion=2.1\nrequire=Core\nincompatible=RoadB'},
-    {path:'示例/mods/RoadB/mod.info',text:'id=RoadB\nname=复古跑车扩展包\nmodversion=1.8\nrequire=Core'},
-    {path:'示例/mods/HDModel/mod.info',text:'id=HDModel\nname=高清人物模型美化\nmodversion=3.0'},
-    {path:'示例/mods/TacAnim/mod.info',text:'id=TacAnim\nname=战术持枪动作包\nmodversion=1.2'}
+    {path:'示例/mods/RoadB/mod.info',text:'id=RoadB\nname=复古跑车改装扩展包\nmodversion=1.8\nrequire=Core'},
+    {path:'示例/mods/HDModel/mod.info',text:'id=HDModel\nname=高清人物模型与服饰美化\nmodversion=3.0'},
+    {path:'示例/mods/TacAnim/mod.info',text:'id=TacAnim\nname=战术持枪动作姿态包\nmodversion=1.2'},
+    {path:'示例/mods/SurvivalCN/mod.info',text:'id=SurvivalCN\nname=全模组简体中文汉化补丁\nmodversion=1.0'}
   ];
   state.paths=[
+    '示例/mods/RavenMap/media/maps/RavenCreek/world_30_25.lotpack',
     '示例/mods/HDModel/media/anims_x/bob/skeleton_aim.anim',
-    '示例/mods/TacAnim/media/anims_x/bob/skeleton_aim.anim'
+    '示例/mods/TacAnim/media/anims_x/bob/skeleton_aim.anim',
+    '示例/mods/SurvivalCN/media/lua/shared/Translate/CN/UI_CN.txt'
   ];
   state.choices=[['RoadA','high'],['RoadB','low']];
   rebuild();
-  recordLocalCommit('载入车辆互斥与骨骼动作示例');
+  recordLocalCommit('载入多分类与冲突覆盖示例');
 };
 async function readInput(input,fn){
   const files=Array.from(input.files), ticket=generation;input.value='';
@@ -615,8 +684,11 @@ function renderPlan(){
 
   solution.forEach((id,i)=>{
     const row=by.get(id),li=node('li'),info=node('div'),buttons=node('div',undefined,'order-buttons');
+    const titleWrap=node('div',undefined,'mod-title-line');
+    const catId=modCategories.get(id)||'gameplay';
     const name=node('button',row.name,'mod');name.onclick=()=>openRelations(id);
-    info.append(name,node('small',(row.name===id?'':id)+(lastSolve.autoDeps?.includes(id)?' · 自动补全前置':'')));
+    titleWrap.append(createCategoryBadge(catId, { compact: true }), name);
+    info.append(titleWrap,node('small',(row.name===id?'':id)+(lastSolve.autoDeps?.includes(id)?' · 自动补全前置':'')));
     for(const [offset,glyph,label] of [[-1,'↑','上移'],[1,'↓','下移']]){
       const btn=node('button',glyph);btn.setAttribute('aria-label',label+' '+id);btn.title=label;btn.disabled=i+offset<0||i+offset>=solution.length;
       btn.onclick=()=>stepOrder(i,offset);buttons.append(btn);

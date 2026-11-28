@@ -7,7 +7,7 @@ const src=join(app,'static','planner');
 const dest=resolve(process.argv[2]||join(app,'build','portable'));
 mkdirSync(dest,{recursive:true});
 const read=name=>readFileSync(join(src,name),'utf8');
-const scripts=['engine.mjs','catalog.mjs','overlaps.mjs','preflight.mjs','atlas-data.mjs','atlas-canvas.mjs','telemetry.mjs','environment.mjs','ui.mjs'];
+const scripts=['engine.mjs','catalog.mjs','overlaps.mjs','categories.mjs','preflight.mjs','atlas-data.mjs','telemetry.mjs','environment.mjs','ui.mjs'];
 const modules=scripts.map(name=>read(name).replace(/^import .*?;\r?\n/gm,'').replace(/^export /gm,'')).join('\n');
 const woff=readFileSync(join(src,'mono.woff2')).toString('base64');
 const css=read('planner.css')

@@ -42,7 +42,11 @@ export function classifyMediaDomain(key) {
 
 export function mediaIndex(rows, paths) {
   const owners=new Map(), byMod=new Map(), roots=new Map(), originals=new Map();
-  const mapsByMod=new Map(), lotsByMod=new Map(), jarsByMod=new Map();
+  const mapsByMod=new Map(), lotsByMod=new Map(), jarsByMod=new Map(), traitsByMod=new Map();
+  const ensureTrait=id=>{
+    if(!traitsByMod.has(id))traitsByMod.set(id,{maps:0,vehicles:0,weapons:0,character:0,ui:0,translate:0,scripts:0,textures:0,audio:0,lua:0,total:0});
+    return traitsByMod.get(id);
+  };
   for(const r of rows){
     if(r.problem||r.missing)continue;
     const dir=r.source.replace(/\/[^/]+$/,'');
@@ -63,6 +67,19 @@ export function mediaIndex(rows, paths) {
     const id=roots.get(match[1]);if(!id)continue;
     const rel=match[2];
     const key=rel.toLowerCase();
+    const tr=ensureTrait(id);
+    tr.total++;
+    if(key.includes('/maps/'))tr.maps++;
+    if(/vehicle/.test(key))tr.vehicles++;
+    if(/weapon|firearm|ammo|bullet/.test(key))tr.weapons++;
+    if(/\/(?:anims_x|anims|animsets|clothing)\/|\/models_x\/.*(?:skinned|clothing|hair)/.test(key))tr.character++;
+    if(/\/lua\/client\/isui\/|\/ui\//.test(key))tr.ui++;
+    if(key.includes('/lua/shared/translate/'))tr.translate++;
+    if(key.includes('/scripts/'))tr.scripts++;
+    if(key.includes('/textures/'))tr.textures++;
+    if(/\/(?:sound|music|radio)\//.test(key))tr.audio++;
+    if(key.includes('/lua/'))tr.lua++;
+
     if(!owners.has(key))owners.set(key,new Set());
     owners.get(key).add(id);
     if(!originals.has(id))originals.set(id,new Map());
@@ -93,6 +110,7 @@ export function mediaIndex(rows, paths) {
   lookup.maps=id=>[...(mapsByMod.get(id)||[])];
   lookup.lots=id=>[...(lotsByMod.get(id)||[])];
   lookup.jars=id=>jarsByMod.get(id)||[];
+  lookup.traits=id=>traitsByMod.get(id)||null;
   return lookup;
 }
 
