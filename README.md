@@ -14,9 +14,6 @@
 
 双击 **Open planner.cmd** 启动本机只读隔离服务与管理界面（或用浏览器打开 `portable/planner.html` 使用离线规划、锁文件导入导出与崩溃日志定位）。双击 **Open snapshots.cmd** 可使用独立的 SHA-256 去重目录快照工具。[完整使用说明](使用说明.md)
 
-## 源码与验证
-
-桌面集成基于 [dgv-sudo/pz-mod-manager](https://github.com/dgv-sudo/pz-mod-manager) 的提交 `b3d7c62cb52a83f0a84dc570498cf7589e42af6b`。上游源码与 MIT 许可证保存在 [source](source/)。
 
 ```powershell
 node source/app/scripts/build-planner.mjs portable
