@@ -6,7 +6,7 @@ import unittest
 from unittest.mock import patch
 from loadout_env import Environments, FORMAT, parse_crash_clues, preflight_report, tree
 from environment_server import diagnosis
-from dependency_sources import find_candidates, search_workshop
+from dependency_sources import find_candidates, resolve_missing_batch, search_workshop
 
 
 class Child:
@@ -184,12 +184,41 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual(e.state('A')['active'],s['active'])
 
     def test_offline_seed_workshop_lookup_and_search(self):
-        with patch('dependency_sources.fetch_published_details',return_value={}),patch('dependency_sources.request',side_effect=OSError('offline')):
-            cands=find_candidates('tsarslib')
-            self.assertTrue(len(cands)>=1)
-            self.assertTrue(cands[0]['item'].isdigit())
-            self.assertGreater(cands[0]['subscriptions'],1000)
+        calls=[]
+        def single_batch_spy(ids):
+            calls.append(list(ids))
+            return {}
+        with patch('dependency_sources.fetch_published_details',side_effect=single_batch_spy),patch('dependency_sources.request',side_effect=OSError('offline')):
+            batch=resolve_missing_batch([
+                {'id':'tsarslib','parents':[]},
+                {'id':'require=DylansTiles','parents':[]},
+                {'id':'modoptions','parents':[]}
+            ])
+            # Verify ALL mods in the batch were merged into a SINGLE Steam API call!
+            self.assertEqual(len(calls),1)
+            self.assertEqual(batch[1]['cleanId'],'DylansTiles')
+            self.assertTrue(all(len(x['candidates'])>=1 for x in batch))
             searched=search_workshop('ModOptions')
             self.assertTrue(any(m.lower()=='modoptions' for r in searched for m in r.get('modIds',[])))
+
+    def test_mount_auto_repairs_dirty_mod_info_without_touching_workshop(self):
+        e=self.env
+        for mid,req in [('DylansTiles',''),('tkTiles_01',''),('Yacht','tkTiles_01,require=DylansTiles')]:
+            root=self.libs/mid;(root/'42').mkdir(parents=True,exist_ok=True)
+            body=f'id={mid}\nname={mid}'+(f'\nrequire={req}' if req else '')
+            (root/'42/mod.info').write_text(body,encoding='utf-8')
+            e.roots[mid]=(root,'777')
+        s=e.commit('脏语法测试',{'version':'42.22','order':['tkTiles_01','DylansTiles','Yacht'],'maps':[],'rules':[],'sources':{'tkTiles_01':'tkTiles_01','DylansTiles':'DylansTiles','Yacht':'Yacht'}})
+        child=Child()
+        with patch('loadout_env.subprocess.Popen',return_value=child):
+            run_id=e.launch('脏语法测试')['lastRun']
+            mounted_info=(e.profile('脏语法测试')/'runs'/run_id/'data/mods/pkg-0002/42/mod.info').read_text(encoding='utf-8')
+            # Mounted view seen by game engine has clean syntax:
+            self.assertIn('require=tkTiles_01,DylansTiles',mounted_info)
+            self.assertNotIn(',require=',mounted_info)
+            # Original Workshop file on disk remains 100% untouched:
+            raw_ws=(self.libs/'Yacht/42/mod.info').read_text(encoding='utf-8')
+            self.assertIn('require=tkTiles_01,require=DylansTiles',raw_ws)
+            child.code=0;e.idle()
 
 if __name__=='__main__':unittest.main()

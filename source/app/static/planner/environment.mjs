@@ -59,14 +59,16 @@ export function connectEnvironment({library,draft,missingIds,parents,saveLock,on
   handle('env-scan','正在扫描本机游戏版本与模组库…',async()=>{scanData(await call('scan'));message('已同步本机隔离环境与模组目录。');});
   el('env-name').onchange=()=>run('切换隔离配置流派…',async()=>{if(scanned)scanData(await call('scan'));else await state();message('已切换至独立配置与存档空间：'+name());});
   async function fillRequirements(){
+    const BATCH_LIMIT = 6;
     let totalFetched = 0;
     const attempted = new Set();
-    for (let round = 0; round < 5; round++) {
-      const todo = missingIds().filter(i => !attempted.has(i));
-      if (!todo.length) break;
-      todo.forEach(i => attempted.add(i));
-      message(`正在创意工坊 6.7 万条索引中匹配 ${todo.length} 项缺失前置（${todo.slice(0, 3).join('、')}）…`);
-      const res = await call('resolve_missing', { mods: todo.map(id => ({ id, parents: parents(id) })) });
+    for (let round = 0; round < 6; round++) {
+      const allTodo = missingIds().filter(i => !attempted.has(i));
+      if (!allTodo.length) break;
+      const batch = allTodo.slice(0, BATCH_LIMIT);
+      batch.forEach(i => attempted.add(i));
+      message(`第 ${round + 1} 批核心前置检索（本批限额 ${batch.length} 项 / 剩余 ${allTodo.length} 项，单次合并查询防限流）…`);
+      const res = await call('resolve_missing', { mods: batch.map(id => ({ id, parents: parents(id) })) });
       const batchItems = [];
       const unresolved = [];
       for (const entry of res.items || []) {
@@ -77,13 +79,13 @@ export function connectEnvironment({library,draft,missingIds,parents,saveLock,on
         }
       }
       if (batchItems.length) {
-        message(`正在通过 SteamCMD 一键静默下载 ${batchItems.length} 个创意工坊包并自动加入模组库…`);
+        message(`正在通过 SteamCMD 下载第 ${round + 1} 批关键前置（${batchItems.length} 项）…`);
         const dl = await call('fetch_batch', { items: batchItems });
         scanData(dl, true, false);
         totalFetched += (dl.downloaded || []).length;
       }
-      if (unresolved.length) {
-        throw Error(`部分前置暂未在索引中唯一命中（${unresolved.join('、')}），请点击右上角「🔍 创意工坊搜索补齐」手动检索下载。`);
+      if (unresolved.length && !batchItems.length) {
+        throw Error(`部分前置暂未在离线索引命中（${unresolved.join('、')}），请点击右上角「🔍 创意工坊搜索补齐」按层处理。`);
       }
     }
     return totalFetched;

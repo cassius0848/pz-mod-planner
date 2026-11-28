@@ -104,8 +104,45 @@ def tree(root,dest=None,hardlink=False):
     walk(root)
     return checksum(entries)
 
+REL_KEYS=('require','incompatible','incompatiblemods','loadmodafter','loadafter','loadmodbefore','loadbefore')
+REL_PREFIX_RE=re.compile(r'^(?:require|incompatible(?:mods)?|load(?:mod)?(?:after|before))\s*=\s*',re.I)
+
 def split(value):
-    return [v.strip().lstrip('\\') for v in re.split('[,;]',value) if v.strip()]
+    out=[]
+    for raw in re.split(r'[,;，；]+',value or ''):
+        cleaned=REL_PREFIX_RE.sub('',raw.strip()).strip().strip('"\'').lstrip('\\').strip()
+        if cleaned and cleaned not in out:out.append(cleaned)
+    return out
+
+def sanitize_mod_info_text(text):
+    """Repair dirty mod.info syntax (e.g. 'require=A,require=B') for the game engine without mutating Workshop."""
+    lines=text.splitlines()
+    changed=False
+    repaired=[]
+    for line in lines:
+        if '=' in line:
+            k,v=line.split('=',1)
+            key_low=k.strip().lower()
+            if key_low in REL_KEYS:
+                tokens=split(v)
+                clean_val=','.join(tokens)
+                if v.strip()!=clean_val:
+                    changed=True
+                    repaired.append(f'{k.strip()}={clean_val}')
+                    continue
+        repaired.append(line)
+    return ('\n'.join(repaired)+('\n' if text.endswith(('\n','\r')) else '')),changed
+
+def sanitize_mounted_modinfos(folder):
+    count=0
+    for p in folder.rglob('mod.info'):
+        if p.is_file() and not linked(p):
+            raw=p.read_text(encoding='utf-8-sig',errors='replace')
+            fixed,changed=sanitize_mod_info_text(raw)
+            if changed:
+                p.write_text(fixed,encoding='utf-8')
+                count+=1
+    return count
 def config_text(order,maps,version):
     prefix='' if version.startswith('41.') or ver(version)>=(42,22) else '\\'
     body=''.join(f'    mod = {prefix}{modid(i)},\n' for i in order)
@@ -599,16 +636,22 @@ class Environments:
     def mount(self,package,destination):
         # A junction may be writable. Only mount a replaceable materialization, never
         # the canonical package, Workshop directory, or original game installation.
+        # Dirty mod.info syntax (e.g. 'require=A,require=B') is auto-sanitized inside mount-cache!
         source=self.packages/digest(package)
         mounts=self.store/'mount-cache';mounts.mkdir(parents=True,exist_ok=True)
         view=mounts/package
+        stamp_file=mounts/(package+'.clean.sha256')
         if tree(source)!=package:raise ValueError('锁定的模组缓存校验失败')
-        if view.is_dir() and tree(view)!=package:
+        expected_view=stamp_file.read_text(encoding='ascii').strip() if stamp_file.is_file() else package
+        if view.is_dir() and tree(view)!=expected_view:
             view.rename(mounts/(package+'.modified-'+uuid.uuid4().hex))
         if not view.exists():
             with tempfile.TemporaryDirectory(dir=mounts) as tmp:
                 fresh=Path(tmp)/'view';fresh.mkdir()
                 if tree(source,fresh,hardlink=False)!=package:raise ValueError('建立挂载副本时文件发生变化')
+                sanitize_mounted_modinfos(fresh)
+                clean_hash=tree(fresh)
+                stamp_file.write_text(clean_hash,encoding='ascii')
                 fresh.rename(view)
         if os.name=='nt':
             import _winapi

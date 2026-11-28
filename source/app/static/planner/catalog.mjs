@@ -1,4 +1,15 @@
-export const splitIds = value => (value || '').split(/[,;]/).map(s=>s.trim().replace(/^\\+/, '')).filter(Boolean);
+const DIRTY_KEY_PREFIX = /^(?:require|incompatible(?:mods)?|load(?:mod)?(?:after|before))\s*=\s*/i;
+export const splitIds = value => (value || '')
+  .split(/[,;，；]+/)
+  .map(s => s.trim().replace(DIRTY_KEY_PREFIX, '').replace(/^["']|["']$/g, '').replace(/^\\+/, '').trim())
+  .filter(Boolean);
+function hasDirtySyntax(f) {
+  for (const k of ['require', 'incompatible', 'incompatiblemods', 'loadmodafter', 'loadafter', 'loadmodbefore', 'loadbefore']) {
+    const raw = f.get(k) || '';
+    if (/[,;，；]\s*(?:require|incompatible(?:mods)?|load(?:mod)?(?:after|before))\s*=/i.test(raw)) return true;
+  }
+  return false;
+}
 export function parseProfile(text) {
   const block = key => text.match(new RegExp('\\b'+key+'\\s*\\{([^}]*)\\}', 'i'))?.[1] || '';
   if(!/\bmods\s*\{/i.test(text)) throw Error('请选择带有 mods { ... } 段的 default.txt');
@@ -37,7 +48,8 @@ export function makeRows(infos, active, version) {
     const modVersion = f.get('modversion') || '';
     const description = (f.get('description') || '').slice(0, 260);
     const rawCategory = f.get('category') || '';
-    const row={id:v.id,name:f.get('name')||v.id,modVersion,description,rawCategory,requires:splitIds(f.get('require')),clashes:related('incompatible','incompatiblemods'),after:related('loadmodafter','loadafter'),before:related('loadmodbefore','loadbefore'),source:v.path,problem,on:active.includes(v.id)};
+    const dirtySyntax = hasDirtySyntax(f);
+    const row={id:v.id,name:f.get('name')||v.id,modVersion,description,rawCategory,dirtySyntax,requires:splitIds(f.get('require')),clashes:related('incompatible','incompatiblemods'),after:related('loadmodafter','loadafter'),before:related('loadmodbefore','loadbefore'),source:v.path,problem,on:active.includes(v.id)};
     if(result.has(v.id)){row.problem='同一 ID 有多份安装，需要确认实际来源';row.source=result.get(v.id).source+' / '+row.source;}
     result.set(v.id,row);
   }

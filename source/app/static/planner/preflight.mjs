@@ -57,12 +57,13 @@ export function runPreflightCheck({ rows, solution, lastSolve, state, overlaps }
       detail: `已自动拦截 ${versionSkipped.length} 个与 Build ${state.version} 不兼容的旧模组（${versionSkipped.slice(0, 3).map(r => r.name).join('、')}）`
     });
   } else {
+    const dirtyCount = rows.filter(r => r.dirtySyntax).length;
     checks.push({
       id: 'version',
       ok: true,
       severity: 'ok',
-      label: '版本与文件匹配',
-      detail: `全部入选模组均兼容目标版本 ${state.version}`
+      label: '版本与语法净化',
+      detail: `全部入选模组兼容 ${state.version}` + (dirtyCount ? `（已自动无痕修复 ${dirtyCount} 个模组的脏语法声明）` : '')
     });
   }
 

@@ -411,7 +411,18 @@ function plan(rows, choices = new Map(), groups = [], limit = 6000) {
   };
 }
 
-const splitIds = value => (value || '').split(/[,;]/).map(s=>s.trim().replace(/^\\+/, '')).filter(Boolean);
+const DIRTY_KEY_PREFIX = /^(?:require|incompatible(?:mods)?|load(?:mod)?(?:after|before))\s*=\s*/i;
+const splitIds = value => (value || '')
+  .split(/[,;，；]+/)
+  .map(s => s.trim().replace(DIRTY_KEY_PREFIX, '').replace(/^["']|["']$/g, '').replace(/^\\+/, '').trim())
+  .filter(Boolean);
+function hasDirtySyntax(f) {
+  for (const k of ['require', 'incompatible', 'incompatiblemods', 'loadmodafter', 'loadafter', 'loadmodbefore', 'loadbefore']) {
+    const raw = f.get(k) || '';
+    if (/[,;，；]\s*(?:require|incompatible(?:mods)?|load(?:mod)?(?:after|before))\s*=/i.test(raw)) return true;
+  }
+  return false;
+}
 function parseProfile(text) {
   const block = key => text.match(new RegExp('\\b'+key+'\\s*\\{([^}]*)\\}', 'i'))?.[1] || '';
   if(!/\bmods\s*\{/i.test(text)) throw Error('请选择带有 mods { ... } 段的 default.txt');
@@ -450,7 +461,8 @@ function makeRows(infos, active, version) {
     const modVersion = f.get('modversion') || '';
     const description = (f.get('description') || '').slice(0, 260);
     const rawCategory = f.get('category') || '';
-    const row={id:v.id,name:f.get('name')||v.id,modVersion,description,rawCategory,requires:splitIds(f.get('require')),clashes:related('incompatible','incompatiblemods'),after:related('loadmodafter','loadafter'),before:related('loadmodbefore','loadbefore'),source:v.path,problem,on:active.includes(v.id)};
+    const dirtySyntax = hasDirtySyntax(f);
+    const row={id:v.id,name:f.get('name')||v.id,modVersion,description,rawCategory,dirtySyntax,requires:splitIds(f.get('require')),clashes:related('incompatible','incompatiblemods'),after:related('loadmodafter','loadafter'),before:related('loadmodbefore','loadbefore'),source:v.path,problem,on:active.includes(v.id)};
     if(result.has(v.id)){row.problem='同一 ID 有多份安装，需要确认实际来源';row.source=result.get(v.id).source+' / '+row.source;}
     result.set(v.id,row);
   }
@@ -938,12 +950,13 @@ function runPreflightCheck({ rows, solution, lastSolve, state, overlaps }) {
       detail: `已自动拦截 ${versionSkipped.length} 个与 Build ${state.version} 不兼容的旧模组（${versionSkipped.slice(0, 3).map(r => r.name).join('、')}）`
     });
   } else {
+    const dirtyCount = rows.filter(r => r.dirtySyntax).length;
     checks.push({
       id: 'version',
       ok: true,
       severity: 'ok',
-      label: '版本与文件匹配',
-      detail: `全部入选模组均兼容目标版本 ${state.version}`
+      label: '版本与语法净化',
+      detail: `全部入选模组兼容 ${state.version}` + (dirtyCount ? `（已自动无痕修复 ${dirtyCount} 个模组的脏语法声明）` : '')
     });
   }
 
@@ -1824,14 +1837,16 @@ function connectEnvironment({library,draft,missingIds,parents,saveLock,onState,d
   handle('env-scan','正在扫描本机游戏版本与模组库…',async()=>{scanData(await call('scan'));message('已同步本机隔离环境与模组目录。');});
   el('env-name').onchange=()=>run('切换隔离配置流派…',async()=>{if(scanned)scanData(await call('scan'));else await state();message('已切换至独立配置与存档空间：'+name());});
   async function fillRequirements(){
+    const BATCH_LIMIT = 6;
     let totalFetched = 0;
     const attempted = new Set();
-    for (let round = 0; round < 5; round++) {
-      const todo = missingIds().filter(i => !attempted.has(i));
-      if (!todo.length) break;
-      todo.forEach(i => attempted.add(i));
-      message(`正在创意工坊 6.7 万条索引中匹配 ${todo.length} 项缺失前置（${todo.slice(0, 3).join('、')}）…`);
-      const res = await call('resolve_missing', { mods: todo.map(id => ({ id, parents: parents(id) })) });
+    for (let round = 0; round < 6; round++) {
+      const allTodo = missingIds().filter(i => !attempted.has(i));
+      if (!allTodo.length) break;
+      const batch = allTodo.slice(0, BATCH_LIMIT);
+      batch.forEach(i => attempted.add(i));
+      message(`第 ${round + 1} 批核心前置检索（本批限额 ${batch.length} 项 / 剩余 ${allTodo.length} 项，单次合并查询防限流）…`);
+      const res = await call('resolve_missing', { mods: batch.map(id => ({ id, parents: parents(id) })) });
       const batchItems = [];
       const unresolved = [];
       for (const entry of res.items || []) {
@@ -1842,13 +1857,13 @@ function connectEnvironment({library,draft,missingIds,parents,saveLock,onState,d
         }
       }
       if (batchItems.length) {
-        message(`正在通过 SteamCMD 一键静默下载 ${batchItems.length} 个创意工坊包并自动加入模组库…`);
+        message(`正在通过 SteamCMD 下载第 ${round + 1} 批关键前置（${batchItems.length} 项）…`);
         const dl = await call('fetch_batch', { items: batchItems });
         scanData(dl, true, false);
         totalFetched += (dl.downloaded || []).length;
       }
-      if (unresolved.length) {
-        throw Error(`部分前置暂未在索引中唯一命中（${unresolved.join('、')}），请点击右上角「🔍 创意工坊搜索补齐」手动检索下载。`);
+      if (unresolved.length && !batchItems.length) {
+        throw Error(`部分前置暂未在离线索引命中（${unresolved.join('、')}），请点击右上角「🔍 创意工坊搜索补齐」按层处理。`);
       }
     }
     return totalFetched;
@@ -2031,20 +2046,41 @@ function formatSize(bytes) {
   if (!bytes) return '';
   return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
 }
+const WORKSHOP_BATCH_LIMIT = 6;
 function collectMissingTargets() {
   const choices = new Map(state.choices);
   const map = new Map();
+  const isCoreId = id => /\b(core|lib|library|api|framework|modoptions|tsarslib|mcm|easyconfig|itemtweaker)\b/i.test(id);
+
   for (const d of lastSolve?.missingDeps || []) {
     if (!d.installed) {
-      map.set(d.id, { id: d.id, why: `被 ${d.neededBy.slice(0, 2).join('、')} 依赖的前置`, parents: getParentWorkshopIds(d.id) });
+      const fanIn = d.neededBy.length;
+      const urgent = d.neededBy.some(nid => ['must', 'high'].includes(choices.get(nid)));
+      const tier = (urgent || fanIn >= 2 || isCoreId(d.id)) ? 0 : 1;
+      const tierTag = tier === 0 ? `P0 核心底座（救活 ${fanIn} 个模组）` : `P1 玩法/瓦片前置（被 ${d.neededBy[0]} 依赖）`;
+      map.set(d.id, {
+        id: d.id,
+        tier,
+        fanIn,
+        why: `${tierTag} · 影响：${d.neededBy.slice(0, 3).join('、')}`,
+        parents: getParentWorkshopIds(d.id)
+      });
     }
   }
   for (const r of rows) {
     if (r.missing && choices.get(r.id) !== 'off' && !map.has(r.id)) {
-      map.set(r.id, { id: r.id, why: '配置单已记录，但本地缺少模组文件', parents: state.workshop[r.id] ? [state.workshop[r.id]] : [] });
+      const urgent = ['must', 'high'].includes(choices.get(r.id));
+      const tier = (urgent || isCoreId(r.id)) ? 0 : 2;
+      map.set(r.id, {
+        id: r.id,
+        tier,
+        fanIn: 0,
+        why: tier === 0 ? 'P0 必选/核心缺失模组文件' : 'P2 原配置单模组缺失文件',
+        parents: state.workshop[r.id] ? [state.workshop[r.id]] : []
+      });
     }
   }
-  return [...map.values()];
+  return [...map.values()].sort((a, b) => (a.tier - b.tier) || (b.fanIn - a.fanIn));
 }
 function getParentWorkshopIds(depId) {
   return [...new Set(rows.filter(r => r.requires.includes(depId)).map(r => r.source.match(/108600[\\/](\d+)[\\/]/)?.[1]).filter(Boolean))];
@@ -2088,10 +2124,15 @@ async function refreshWorkshopMissingList() {
   const box = el('ws-missing-list'), dlAllBtn = el('ws-download-all');
   box.replaceChildren();
   dlAllBtn.hidden = true;
-  const targets = collectMissingTargets();
-  if (!targets.length) {
+  const allTargets = collectMissingTargets();
+  if (!allTargets.length) {
     box.append(node('p', '✓ 当前所有启用模组的前置与本地文件均已齐全！您也可以使用下方搜索框直接搜索并下载新模组。'));
     return;
+  }
+  const targets = allTargets.slice(0, WORKSHOP_BATCH_LIMIT);
+  const remaining = allTargets.length - targets.length;
+  if (remaining > 0) {
+    box.append(node('p', `分层限额模式：共发现 ${allTargets.length} 项缺失，已按底层重要度排优，本批仅处理最关键的前 ${targets.length} 项（合并单次查询防 429 限流；本批下载完成后自动递进剩余 ${remaining} 项）：`));
   }
 
   if (!envBridge?.available) {
@@ -2115,7 +2156,7 @@ async function refreshWorkshopMissingList() {
     return;
   }
 
-  el('ws-status').textContent = `正在内置 6.7 万条创意工坊索引中检索 ${targets.length} 项缺失文件…`;
+  el('ws-status').textContent = `正在合并单次请求检索本批 ${targets.length} 项高优前置（共 ${allTargets.length} 项）…`;
   try {
     const res = await envBridge.resolveMissing(targets.map(t => ({ id: t.id, parents: t.parents })));
     el('ws-status').textContent = '';
@@ -2128,7 +2169,7 @@ async function refreshWorkshopMissingList() {
       if (cands.length) {
         const top = cands[0];
         info.append(
-          node('strong', `${item.id} → ${top.title}`),
+          node('strong', `${item.cleanId || item.id} → ${top.title}`),
           node('small', `${meta?.why || ''} · #${top.item}${top.subscriptions ? ' · ' + formatSubs(top.subscriptions) : ''}${top.fileSize ? ' · ' + formatSize(top.fileSize) : ''}`)
         );
         const actions = node('div', undefined, 'ws-card-actions');
@@ -2144,7 +2185,7 @@ async function refreshWorkshopMissingList() {
           el('ws-status').textContent = `正在下载 Workshop #${sel.value}…`;
           try {
             await envBridge.downloadWorkshopItems([sel.value]);
-            el('ws-status').textContent = `✓ 已补齐 ${item.id} 并更新推荐方案！`;
+            el('ws-status').textContent = `✓ 已补齐 ${item.id}，正在自动递进检查下一批！`;
             refreshWorkshopMissingList();
           } catch (err) {
             el('ws-status').textContent = '⚠ ' + err.message;
@@ -2168,14 +2209,18 @@ async function refreshWorkshopMissingList() {
     }
     if (pickers.length) {
       dlAllBtn.hidden = false;
-      dlAllBtn.textContent = `⚡ 一键全部下载并自动加入列表（${pickers.length} 项）`;
+      dlAllBtn.textContent = remaining > 0
+        ? `⚡ 下载本批最关键前置（${pickers.length} 项 · 剩余 ${remaining} 项自动递进）`
+        : `⚡ 一键下载全部前置并加入列表（${pickers.length} 项）`;
       dlAllBtn.onclick = async () => {
         const chosen = [...new Set(pickers.map(s => s.value).filter(Boolean))];
         dlAllBtn.disabled = true;
-        el('ws-status').textContent = `正在通过 SteamCMD 批量下载 ${chosen.length} 个缺失前置包，请稍候…`;
+        el('ws-status').textContent = `正在通过 SteamCMD 下载本批 ${chosen.length} 个高优前置包，请稍候…`;
         try {
           await envBridge.downloadWorkshopItems(chosen);
-          el('ws-status').textContent = `✓ 全部 ${chosen.length} 个创意工坊前置已下载并自动加入加载顺序！`;
+          el('ws-status').textContent = remaining > 0
+            ? `✓ 本批 ${chosen.length} 个核心前置已就位，已自动推进至下一层梯队！`
+            : `✓ 全部创意工坊前置已下载并自动加入加载顺序！`;
           refreshWorkshopMissingList();
         } catch (err) {
           el('ws-status').textContent = '⚠ ' + err.message;

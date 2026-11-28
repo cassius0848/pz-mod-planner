@@ -12,6 +12,10 @@ import {makeAtlas} from '../static/planner/atlas-data.mjs';
 
 const row=(id,opts={})=>({id,name:opts.name||id,on:false,clashes:[],requires:[],after:[],before:[],source:`mods/${id}/mod.info`,...opts});
 assert.deepEqual(parseProfile('VERSION = 1,\nmods {\n mod = \\A,\n mod = B,\n}\nmaps {\nmap = World,\n}'),{order:['A','B'],maps:['World']});
+// Dirty mod.info syntax (author repeated 'require=' after comma) must be auto-cleaned
+const dirtyRows=makeRows([{path:'mods/Yacht/mod.info',text:'id=TheYacht\nname=The Yacht\nrequire=tkTiles_01,require=DylansTiles,require=PertsPartyTiles'}],['TheYacht'],'41.78.16');
+assert.deepEqual(dirtyRows[0].requires,['tkTiles_01','DylansTiles','PertsPartyTiles']);
+assert.equal(dirtyRows[0].dirtySyntax,true);
 const versions=['','42/','42.13/','42.21/'].map(v=>({path:'mods/X/'+v+'mod.info',text:'id=X\nname='+v+'\nversionMax=42.13'}));
 assert.equal(makeRows(versions,[],'42.13.3')[0].name,'42.13/');
 assert.equal(makeRows(versions,[],'42.13.3')[0].problem,'');

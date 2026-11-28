@@ -339,6 +339,10 @@ def perform(action,p):
     if action=='quick':
         quick_play()
         return {}
+    if action=='shutdown':
+        env.idle()
+        threading.Thread(target=lambda:(time.sleep(0.1),os._exit(0)),daemon=True).start()
+        return {'stopping':True}
     if action=='preferences':
         atomic(STORE/'launcher.json',{'name':name,'showManager':p.get('showManager') is True})
         return public_state(name)
@@ -374,16 +378,10 @@ def perform(action,p):
         known=json.loads(index.read_bytes()).get(id,[]) if index.is_file() else []
         return find_candidates(id,p.get('parents',[]),local_known=known)
     if action=='resolve_missing':
-        from dependency_sources import find_candidates
-        from loadout_env import modid
+        from dependency_sources import resolve_missing_batch
         index=STORE/'sources.json'
         known_map=json.loads(index.read_bytes()) if index.is_file() else {}
-        resolved=[]
-        for entry in p.get('mods',[])[:40]:
-            mid=modid(entry['id'])
-            cands=find_candidates(mid,entry.get('parents',[]),local_known=known_map.get(mid,[]))
-            resolved.append({'id':mid,'candidates':cands})
-        return {'items':resolved}
+        return {'items':resolve_missing_batch(p.get('mods',[])[:20],local_known_map=known_map)}
     if action=='workshop_search':
         from dependency_sources import search_workshop
         return {'results':search_workshop(str(p.get('query',''))[:120])}
@@ -452,9 +450,14 @@ def open_app(url):
             subprocess.Popen([str(path),'--no-first-run','--disable-sync','--user-data-dir='+str(ROOT/'cache/browser'),'--app='+url]);return
     os.startfile(url)
 
+def code_stamp():
+    watched=[Path(__file__).resolve(),Path(__file__).resolve().parent/'loadout_env.py',Path(__file__).resolve().parent/'dependency_sources.py',Path(__file__).resolve().parent/'workshop_sync.py']
+    return checksum([p.stat().st_mtime_ns for p in watched if p.is_file()])[:16]
+
 def main():
     global dashboard
     quick='--play' in sys.argv[1:]
+    stamp=code_stamp()
     STORE.mkdir(parents=True,exist_ok=True)
     guard=(STORE/'service.guard').open('a+b')
     endpoint=STORE/'service.json'
@@ -464,6 +467,17 @@ def main():
             try:
                 entry=json.loads(endpoint.read_bytes())
                 url='http://127.0.0.1:'+str(int(entry['port']))
+                if entry.get('stamp')!=stamp:
+                    # Stale daemon from an older code version: request graceful shutdown or replace it
+                    try:
+                        req=urllib.request.Request(url+'/environment',b'{"action":"shutdown"}',headers={'Origin':url,'X-Planner-Token':entry['token'],'Content-Type':'application/json'})
+                        with urllib.request.urlopen(req,timeout=2):pass
+                    except Exception:pass
+                    time.sleep(0.4)
+                    try:
+                        msvcrt.locking(guard.fileno(),msvcrt.LK_NBLCK,1)
+                        break
+                    except OSError:pass
                 with urllib.request.urlopen(url,timeout=1):pass
                 if quick:
                     req=urllib.request.Request(url+'/environment',b'{"action":"quick"}',headers={'Origin':url,'X-Planner-Token':entry['token'],'Content-Type':'application/json'})
@@ -471,10 +485,11 @@ def main():
                 else:open_app(url+'#env='+entry['token'])
                 return
             except (OSError,KeyError,ValueError):time.sleep(.1)
-        raise RuntimeError('已有环境服务正在启动')
+        else:
+            raise RuntimeError('已有环境服务正在运行游戏或启动中')
     server=ThreadingHTTPServer(('127.0.0.1',0),Handler)
     server.host='127.0.0.1:'+str(server.server_port)
-    atomic(endpoint,{'port':server.server_port,'token':token})
+    atomic(endpoint,{'port':server.server_port,'token':token,'stamp':stamp})
     dashboard='http://'+server.host+'/#env='+token
     threading.Thread(target=watch_sessions,daemon=True).start()
     if quick:
