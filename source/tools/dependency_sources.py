@@ -234,18 +234,19 @@ def search_workshop(query):
             partial.sort(key=lambda x: x[0], reverse=True)
             for subs, wid, mids in partial[:15]:
                 push(wid, subs, mids)
-        # Live Steam Workshop text search supplement
-        try:
-            html = unescape(request('https://steamcommunity.com/workshop/browse/?' + urlencode({
-                'appid': 108600, 'searchtext': q, 'browsesort': 'textsearch'
-            }), timeout=6))
-            for wid in dict.fromkeys(re.findall(r'(?:filedetails/\?id=|publishedfileid["=:\s]+)(\d{7,20})', html)):
-                s_entry = seed_items.get(wid, {})
-                push(wid, int(s_entry.get('s', 0)), s_entry.get('i', []))
-                if len(matched_wids) >= 24:
-                    break
-        except Exception:
-            pass
+        # Live Steam Workshop text search supplement when offline index has few matches
+        if len(matched_wids) < 5:
+            try:
+                html = unescape(request('https://steamcommunity.com/workshop/browse/?' + urlencode({
+                    'appid': 108600, 'searchtext': q, 'browsesort': 'textsearch'
+                }), timeout=4))
+                for wid in dict.fromkeys(re.findall(r'(?:filedetails/\?id=|publishedfileid["=:\s]+)(\d{7,20})', html)):
+                    s_entry = seed_items.get(wid, {})
+                    push(wid, int(s_entry.get('s', 0)), s_entry.get('i', []))
+                    if len(matched_wids) >= 20:
+                        break
+            except Exception:
+                pass
 
     if not matched_wids:
         return []

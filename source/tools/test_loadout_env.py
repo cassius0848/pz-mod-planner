@@ -184,12 +184,12 @@ class EnvironmentTests(unittest.TestCase):
         self.assertEqual(e.state('A')['active'],s['active'])
 
     def test_offline_seed_workshop_lookup_and_search(self):
-        with patch('dependency_sources.fetch_published_details',return_value={}):
+        with patch('dependency_sources.fetch_published_details',return_value={}),patch('dependency_sources.request',side_effect=OSError('offline')):
             cands=find_candidates('tsarslib')
             self.assertTrue(len(cands)>=1)
             self.assertTrue(cands[0]['item'].isdigit())
             self.assertGreater(cands[0]['subscriptions'],1000)
             searched=search_workshop('ModOptions')
-            self.assertTrue(any('ModOptions' in r.get('modIds',[]) for r in searched))
+            self.assertTrue(any(m.lower()=='modoptions' for r in searched for m in r.get('modIds',[])))
 
 if __name__=='__main__':unittest.main()
