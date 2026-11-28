@@ -20,6 +20,7 @@ const status = text => {el('status').textContent = text; if(text)monitor?.say(te
 const empty = () => ({infos:[],paths:[],active:[],maps:[],rules:[],choices:[],groups:'',version:'41.78.16',label:'本地工作台',native:null,workshop:{}});
 let state=empty(), rows=[], evidence=[], focus='', solution=null, generation=0;
 let overlaps = () => new Map(), modCategories = new Map(), collapsedCategories = new Set(), lastSolve=null, lastPreflight=null;
+let checkedMods = new Set(), visibleRowOrder = [], lastSelectedId = '', dragSelect = null, suppressCheckboxClick = false;
 let monitor=null, recalcTimer, envBridge=null, desktopState=null, portableBisect=null, lastLogClues=[];
 
 // Portable multi-profile & Git-like atomic commit store (works even offline without server)
@@ -654,6 +655,191 @@ el('profile-clone').onclick = () => {
   else { recordLocalCommit(`克隆自「${from}」`); rebuild(); }
 };
 
+function applyModSelectionDom(modId, isChecked) {
+  if (modId === 'PZPlannerMenu') return;
+  if (isChecked) checkedMods.add(modId);
+  else checkedMods.delete(modId);
+  const tr = el('mods').querySelector(`tr[data-mod-id="${CSS.escape(modId)}"]`);
+  if (tr) {
+    tr.classList.toggle('row-selected', isChecked);
+    const cb = tr.querySelector('input.row-check');
+    if (cb) cb.checked = isChecked;
+  }
+}
+
+function syncSelectionIndicators() {
+  // Prune any checked IDs no longer in rows
+  const validIds = new Set(rows.map(r => r.id));
+  for (const id of [...checkedMods]) {
+    if (!validIds.has(id) || id === 'PZPlannerMenu') checkedMods.delete(id);
+  }
+  const selectableVisible = visibleRowOrder.filter(id => id !== 'PZPlannerMenu');
+  const allBox = el('select-all-mods');
+  if (allBox) {
+    allBox.disabled = !selectableVisible.length;
+    allBox.checked = selectableVisible.length > 0 && selectableVisible.every(id => checkedMods.has(id));
+    allBox.indeterminate = !allBox.checked && selectableVisible.some(id => checkedMods.has(id));
+  }
+  for (const catCb of el('mods').querySelectorAll('input.cat-check')) {
+    const cid = catCb.dataset.cat;
+    const groupIds = visibleRowOrder.filter(id => id !== 'PZPlannerMenu' && (modCategories.get(id) || 'gameplay') === cid);
+    catCb.checked = groupIds.length > 0 && groupIds.every(id => checkedMods.has(id));
+    catCb.indeterminate = !catCb.checked && groupIds.some(id => checkedMods.has(id));
+  }
+  const count = checkedMods.size;
+  el('batch-hint').hidden = count > 0;
+  el('batch-actions').hidden = count === 0;
+  if (count > 0) {
+    el('batch-count').textContent = `已选 ${count} 项`;
+    el('batch-uninstall').textContent = `🗑️ 一键卸载删除（${count} 项）`;
+  }
+}
+
+window.addEventListener('pointerup', () => {
+  if (dragSelect) {
+    dragSelect = null;
+    document.body.classList.remove('drag-selecting');
+    syncSelectionIndicators();
+  }
+});
+window.addEventListener('pointercancel', () => {
+  if (dragSelect) {
+    dragSelect = null;
+    document.body.classList.remove('drag-selecting');
+    syncSelectionIndicators();
+  }
+});
+el('mods').addEventListener('pointermove', e => {
+  if (!dragSelect) return;
+  const scrollBox = el('mod-table').closest('.list-scroll');
+  if (scrollBox) {
+    const rect = scrollBox.getBoundingClientRect();
+    if (e.clientY < rect.top + 28) scrollBox.scrollTop -= 12;
+    else if (e.clientY > rect.bottom - 28) scrollBox.scrollTop += 12;
+  }
+  const targetTr = document.elementFromPoint(e.clientX, e.clientY)?.closest('tr[data-mod-id]');
+  if (targetTr) {
+    const mid = targetTr.dataset.modId;
+    if (mid && checkedMods.has(mid) !== dragSelect.target) {
+      applyModSelectionDom(mid, dragSelect.target);
+    }
+  }
+});
+
+el('select-all-mods').onchange = e => {
+  const target = e.target.checked;
+  for (const id of visibleRowOrder) applyModSelectionDom(id, target);
+  syncSelectionIndicators();
+};
+el('batch-clear').onclick = () => {
+  checkedMods.clear();
+  renderRows();
+};
+el('batch-must').onclick = () => {
+  if (!checkedMods.size) return;
+  const prefs = new Map(state.choices);
+  for (const id of checkedMods) prefs.set(id, 'must');
+  state.choices = [...prefs];
+  recordLocalCommit(`批量将 ${checkedMods.size} 项设为「必选」`);
+  solve();
+};
+el('batch-off').onclick = () => {
+  if (!checkedMods.size) return;
+  const prefs = new Map(state.choices);
+  for (const id of checkedMods) prefs.set(id, 'off');
+  state.choices = [...prefs];
+  recordLocalCommit(`批量将 ${checkedMods.size} 项设为「禁用」`);
+  solve();
+};
+el('batch-uninstall').onclick = () => openUninstallDialog([...checkedMods]);
+
+function openUninstallDialog(targetIds) {
+  const cleanIds = targetIds.filter(id => id && id !== 'PZPlannerMenu');
+  if (!cleanIds.length) return;
+  const by = new Map(rows.map(r => [r.id, r]));
+  const targetSet = new Set(cleanIds);
+
+  el('uninstall-summary').textContent = envBridge?.available
+    ? `即将从磁盘卸载删除以下 ${cleanIds.length} 个模组：`
+    : `当前为纯网页预览模式，将从工作台配置中彻底移除以下 ${cleanIds.length} 个模组（使用 Open planner.cmd 打开可同步物理删除磁盘文件与残留）：`;
+
+  // Check if any unselected mod depends on any mod being uninstalled
+  const dependents = rows.filter(r => !targetSet.has(r.id) && r.requires.some(req => targetSet.has(req)));
+  const warnBox = el('uninstall-dep-warn');
+  if (dependents.length) {
+    warnBox.hidden = false;
+    warnBox.textContent = `⚠ 依赖提醒：您未勾选的「${dependents.slice(0, 4).map(r => r.name).join('、')}」${dependents.length > 4 ? `等 ${dependents.length} 个模组` : ''}依赖本次要卸载的模组，卸载后它们将缺少前置。`;
+  } else {
+    warnBox.hidden = true;
+  }
+
+  const listBox = el('uninstall-list');
+  listBox.replaceChildren();
+  let hasWorkshop = false;
+  for (const id of cleanIds) {
+    const r = by.get(id);
+    const wsMatch = r?.source?.match(/108600[\\/](\d+)[\\/]/);
+    if (wsMatch) hasWorkshop = true;
+    const itemRow = node('div', undefined, 'ws-card');
+    const info = node('div', undefined, 'ws-card-info');
+    const titleLine = node('div', undefined, 'mod-title-line');
+    titleLine.append(createCategoryBadge(modCategories.get(id) || 'gameplay', { compact: true }), node('strong', r?.name || id));
+    info.append(titleLine, node('small', `${id} · ${wsMatch ? `创意工坊 #${wsMatch[1]}` : (r?.source || '配置引用')}`));
+    itemRow.append(info);
+    listBox.append(itemRow);
+  }
+  el('uninstall-unsub-wrap').hidden = !envBridge?.available || !hasWorkshop;
+
+  const confirmBtn = el('confirm-uninstall');
+  confirmBtn.disabled = false;
+  confirmBtn.textContent = `🗑️ 确认彻底卸载删除（${cleanIds.length} 项）`;
+  confirmBtn.onclick = async () => {
+    const cleanResiduals = el('uninstall-residuals').checked;
+    const unsubscribe = el('uninstall-unsub').checked;
+    confirmBtn.disabled = true;
+    try {
+      if (envBridge?.available) {
+        const res = await envBridge.uninstallMods({ mods: cleanIds, cleanResiduals, unsubscribe });
+        const rep = res?.uninstallReport || {};
+        // Scrub uninstalled IDs from planner state choices, rules, active & orderHint
+        scrubModsFromState(cleanIds);
+        for (const id of cleanIds) checkedMods.delete(id);
+        el('uninstall-dialog').close();
+        rebuild();
+        recordLocalCommit(`彻底卸载 ${cleanIds.length} 项模组${cleanResiduals ? '（含残留清理）' : ''}`);
+        status(`✓ 已彻底卸载 ${(rep.removedIds || cleanIds).length} 个模组${cleanResiduals ? `，同步清理 ${rep.residualsCleaned || 0} 处缓存与配置残留` : ''}！`);
+      } else {
+        state.infos = state.infos.filter(f => {
+          const m = /(?:^|\r?\n)\s*id\s*=\s*([^\r\n]+)/i.exec(f.text);
+          const fid = (m?.[1] || '').trim().replace(/^\\+/, '');
+          return !targetSet.has(fid);
+        });
+        if (state.native) state.native = state.native.filter(r => !targetSet.has(r.id));
+        scrubModsFromState(cleanIds);
+        for (const id of cleanIds) checkedMods.delete(id);
+        el('uninstall-dialog').close();
+        rebuild();
+        recordLocalCommit(`移除 ${cleanIds.length} 项模组及残留配置`);
+        status(`✓ 已从工作台彻底移除 ${cleanIds.length} 个模组及相关规则引用。`);
+      }
+    } catch (err) {
+      status('卸载未完成 · ' + err.message);
+      confirmBtn.disabled = false;
+    }
+  };
+
+  if (!el('uninstall-dialog').open) el('uninstall-dialog').showModal();
+}
+
+function scrubModsFromState(ids) {
+  const drop = new Set(ids);
+  state.active = state.active.filter(id => !drop.has(id));
+  state.choices = state.choices.filter(([id]) => !drop.has(id));
+  state.rules = state.rules.filter(r => !drop.has(r.from) && !drop.has(r.to));
+  if (state.orderHint) state.orderHint = state.orderHint.filter(id => !drop.has(id));
+  for (const id of drop) delete state.workshop[id];
+}
+
 function renderRows() {
   const q=el('search').value.toLowerCase(), choices=new Map(state.choices);
   const out=document.createDocumentFragment();
@@ -668,6 +854,7 @@ function renderRows() {
   el('library-count').textContent=filtered.length===rows.length?rows.length+' 个模组':filtered.length+' / '+rows.length+' 个模组';
   el('empty-list').hidden=rows.length>0;el('no-match').hidden=!rows.length||!!filtered.length;
   const autoSet = new Set(lastSolve?.autoDeps || []);
+  visibleRowOrder = [];
 
   // Group downloaded mods cleanly by Functional Category
   const byCategory = new Map(MOD_CATEGORIES.map(c => [c.id, []]));
@@ -685,7 +872,16 @@ function renderRows() {
 
     const headTr = node('tr', undefined, 'cat-group-row');
     const headTd = node('td');
-    headTd.colSpan = 3;
+    headTd.colSpan = 4;
+    const headLine = node('div', undefined, 'cat-group-line');
+    const catCheck = node('input', undefined, 'cat-check');
+    catCheck.type = 'checkbox';
+    catCheck.dataset.cat = cat.id;
+    catCheck.title = `全选 / 取消全选「${cat.label}」分类`;
+    catCheck.onchange = () => {
+      for (const gr of groupRows) applyModSelectionDom(gr.id, catCheck.checked);
+      syncSelectionIndicators();
+    };
     const headBtn = node('button', undefined, 'cat-group-toggle');
     headBtn.type = 'button';
     headBtn.append(
@@ -698,14 +894,63 @@ function renderRows() {
       else collapsedCategories.add(cat.id);
       renderRows();
     };
-    headTd.append(headBtn);
+    headLine.append(catCheck, headBtn);
+    headTd.append(headLine);
     headTr.append(headTd);
     out.append(headTr);
 
     if (isCollapsed) continue;
 
     for (const r of groupRows) {
-      const tr=node('tr'), td=node('td'), titleWrap=node('div',undefined,'mod-title-line');
+      visibleRowOrder.push(r.id);
+      const isChecked = checkedMods.has(r.id);
+      const tr = node('tr', undefined, isChecked ? 'row-selected' : '');
+      tr.dataset.modId = r.id;
+
+      // Selection checkbox cell supporting single-click, Shift+click range, and mouse press+slide!
+      const selTd = node('td', undefined, 'sel-cell');
+      const cb = node('input', undefined, 'row-check');
+      cb.type = 'checkbox';
+      cb.checked = isChecked;
+      cb.disabled = r.id === 'PZPlannerMenu';
+      cb.setAttribute('aria-label', '选择 ' + r.name);
+
+      selTd.onpointerdown = e => {
+        if (e.button !== 0 || cb.disabled) return;
+        e.preventDefault();
+        suppressCheckboxClick = true;
+        if (e.shiftKey && lastSelectedId && visibleRowOrder.includes(lastSelectedId)) {
+          const targetVal = !checkedMods.has(r.id);
+          const idxA = visibleRowOrder.indexOf(lastSelectedId);
+          const idxB = visibleRowOrder.indexOf(r.id);
+          const [lo, hi] = idxA <= idxB ? [idxA, idxB] : [idxB, idxA];
+          for (let k = lo; k <= hi; k++) {
+            applyModSelectionDom(visibleRowOrder[k], targetVal);
+          }
+          syncSelectionIndicators();
+        } else {
+          const targetVal = !checkedMods.has(r.id);
+          lastSelectedId = r.id;
+          applyModSelectionDom(r.id, targetVal);
+          dragSelect = { target: targetVal };
+          document.body.classList.add('drag-selecting');
+          syncSelectionIndicators();
+        }
+      };
+      cb.onclick = e => {
+        if (suppressCheckboxClick) {
+          e.preventDefault();
+          suppressCheckboxClick = false;
+          return;
+        }
+        // Keyboard accessibility (Space key)
+        lastSelectedId = r.id;
+        applyModSelectionDom(r.id, cb.checked);
+        syncSelectionIndicators();
+      };
+      selTd.append(cb);
+
+      const td=node('td'), titleWrap=node('div',undefined,'mod-title-line');
       const title=node('button',r.name,'mod');
       title.title='查看 '+r.id+' 的关系';title.onclick=()=>openRelations(r.id);
       titleWrap.append(createCategoryBadge(cat.id, { compact: true }), title);
@@ -727,10 +972,11 @@ function renderRows() {
         st.append(wsBtn);
       }
       if(kept)st.classList.add('included');if(r.missing||(!kept&&r.on&&solution))st.classList.add('removed');
-      cell.append(s);tr.append(td,cell,st);out.append(tr);
+      cell.append(s);tr.append(selTd,td,cell,st);out.append(tr);
     }
   }
   el('mods').replaceChildren(out);
+  syncSelectionIndicators();
 }
 function renderEdges() {
   const r=rows.find(r=>r.id===focus), box=el('edges');box.replaceChildren();
@@ -771,7 +1017,7 @@ el('search').oninput=renderRows;
 el('filter').onchange=renderRows;
 el('cat-filter').onchange=renderRows;
 el('groups').oninput=e=>{state.groups=e.target.value;invalidate();renderRows();status('正在更新玩法要求…');recalcTimer=setTimeout(solve,220);};
-function reset(){monitor?.reset();generation++;el('filter').value='all';el('cat-filter').value='all';collapsedCategories.clear();state=empty();el('search').value='';portableBisect=null;}
+function reset(){monitor?.reset();generation++;el('filter').value='all';el('cat-filter').value='all';collapsedCategories.clear();checkedMods.clear();lastSelectedId='';state=empty();el('search').value='';portableBisect=null;}
 el('clear').onclick=()=>{if(!rows.length||confirm('清空当前工作台？已导出的锁文件与提交仍可恢复。')){el('settings').close();reset();rebuild();}};
 el('demo').onclick=()=>{
   if(rows.length&&!confirm('用示例替换当前工作台？'))return;

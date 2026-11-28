@@ -221,4 +221,54 @@ class EnvironmentTests(unittest.TestCase):
             self.assertIn('require=tkTiles_01,require=DylansTiles',raw_ws)
             child.code=0;e.idle()
 
+    def test_clean_uninstall_and_residual_purge_preserves_saves_and_siblings(self):
+        # Set up realistic Workshop library (108600) + Zomboid user home with default.txt, Lua configs, and Saves
+        ws_lib=self.root/'108600'
+        # Item 11111 has TWO sub-mods: SubA (to uninstall) and SubB (must survive!)
+        sub_a=ws_lib/'11111/mods/SubA/42';sub_a.mkdir(parents=True)
+        (sub_a/'mod.info').write_text('id=SubA\nname=SubA',encoding='utf-8')
+        sub_b=ws_lib/'11111/mods/SubB/42';sub_b.mkdir(parents=True)
+        (sub_b/'mod.info').write_text('id=SubB\nname=SubB',encoding='utf-8')
+        # Item 22222 has ONE mod: SoloMod with map SoloTown (entire 22222 folder should be deleted!)
+        solo=ws_lib/'22222/mods/SoloMod/42';(solo/'media/maps/SoloTown').mkdir(parents=True)
+        (solo/'mod.info').write_text('id=SoloMod\nname=SoloMod',encoding='utf-8')
+
+        zhome=self.root/'Zomboid'
+        (zhome/'mods').mkdir(parents=True)
+        (zhome/'mods/default.txt').write_text(
+            'VERSION = 1,\nmods {\n    mod = \\SoloMod,\n    mod = SubB,\n}\nmaps {\n    map = SoloTown,\n    map = Muldraugh, KY,\n}\n',
+            encoding='utf-8'
+        )
+        (zhome/'Lua').mkdir(parents=True)
+        (zhome/'Lua/SoloMod.ini').write_text('cached=1',encoding='utf-8')
+        (zhome/'Lua/KeepOther.ini').write_text('keep=1',encoding='utf-8')
+        (zhome/'Saves/Survivor/MySave').mkdir(parents=True)
+        (zhome/'Saves/Survivor/MySave/map_ver.bin').write_bytes(b'precious-save')
+
+        env2=Environments(self.root/'env_uninst',lambda:(self.game,[ws_lib]))
+        scanned=env2.scan()
+        # Commit SoloMod once so packages/ and mount-cache/ caches exist
+        solo_uri=next(i['path'] for i in scanned['infos'] if 'SoloMod' in i['path'])
+        env2.commit('测试卸载',{'version':'42.22','order':['SoloMod'],'maps':['SoloTown'],'rules':[],'sources':{'SoloMod':solo_uri}})
+        self.assertTrue(any(env2.packages.iterdir()))
+
+        rep=env2.uninstall_mods(['SubA','SoloMod'],clean_residuals=True,unsubscribe=False,zomboid_home=zhome)
+        self.assertIn('SoloMod',rep['removedIds'])
+        self.assertIn('SubA',rep['removedIds'])
+        # Item 22222 completely gone; Item 11111/mods/SubA gone, but sibling SubB still intact!
+        self.assertFalse((ws_lib/'22222').exists())
+        self.assertFalse((ws_lib/'11111/mods/SubA').exists())
+        self.assertTrue((ws_lib/'11111/mods/SubB/42/mod.info').is_file())
+        # Residuals cleaned: packages cache purged, SoloMod.ini removed, default.txt scrubbed
+        self.assertEqual(list(env2.packages.iterdir()),[])
+        self.assertFalse((zhome/'Lua/SoloMod.ini').exists())
+        self.assertTrue((zhome/'Lua/KeepOther.ini').is_file())
+        cleaned_default=(zhome/'mods/default.txt').read_text(encoding='utf-8')
+        self.assertNotIn('SoloMod',cleaned_default)
+        self.assertNotIn('SoloTown',cleaned_default)
+        self.assertIn('SubB',cleaned_default)
+        self.assertIn('Muldraugh, KY',cleaned_default)
+        # Saves MUST remain 100% untouched!
+        self.assertEqual((zhome/'Saves/Survivor/MySave/map_ver.bin').read_bytes(),b'precious-save')
+
 if __name__=='__main__':unittest.main()

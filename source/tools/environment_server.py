@@ -412,6 +412,13 @@ def perform(action,p):
         batch_res=fetch_batch(STORE,wids)
         scanned=env.scan()
         return dict(scanned,state=public_state(name),downloaded=list(batch_res['downloaded'].keys()),failed=batch_res['failed'])
+    elif action=='uninstall':
+        ids=[str(x) for x in p.get('mods',[])[:500]]
+        clean_res=p.get('cleanResiduals') is not False
+        unsub=p.get('unsubscribe') is not False
+        report=env.uninstall_mods(ids,clean_residuals=clean_res,unsubscribe=unsub)
+        scanned=env.scan()
+        return dict(scanned,state=public_state(name),uninstallReport=report)
     elif action=='rollback':env.rollback(name,target_key=p.get('targetKey'))
     elif action=='launch':env.launch(name)
     elif action=='confirm':env.confirm(name)

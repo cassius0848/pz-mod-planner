@@ -49,13 +49,49 @@
 <div class="plan-columns"><section class="library panel" aria-labelledby="library-title">
 <header><h2 id="library-title">已下载模组（按功能大类排列）</h2><span id="library-count"></span></header>
 <div class="tools"><input type="search" id="search" aria-label="查找模组" placeholder="查找名称或 Mod ID"><label>大类 <select id="cat-filter"><option value="all">全部功能大类</option></select></label><label>状态 <select id="filter"><option value="all">全部模组</option><option value="in">已启用</option><option value="out">未启用</option><option value="changed">与原配置有变化</option></select></label></div>
-<div class="list-scroll"><table><thead><tr><th>模组</th><th>保留偏好</th><th>规划结果</th></tr></thead><tbody id="mods"></tbody></table><div id="empty-list"><p>选择 Steam 的 108600 目录或本地 mods 目录，开始规划。</p><button id="demo">试用车辆互斥示例</button></div><p id="no-match" hidden>没有符合筛选条件的模组。</p></div>
+<div id="batch-bar" class="batch-bar">
+  <span id="batch-hint" class="batch-hint">💡 勾选框支持单选、按住 Shift 连选、或按住鼠标上下滑动批量勾选</span>
+  <div id="batch-actions" class="batch-actions" hidden>
+    <strong id="batch-count">已选 0 项</strong>
+    <button id="batch-must" type="button">批量必选</button>
+    <button id="batch-off" type="button">批量禁用</button>
+    <button id="batch-uninstall" type="button" class="danger-btn">🗑️ 一键卸载删除</button>
+    <button id="batch-clear" type="button">取消选择</button>
+  </div>
+</div>
+<div class="list-scroll"><table id="mod-table"><thead><tr><th class="sel-head"><input type="checkbox" id="select-all-mods" title="全选 / 取消全选当前列表" aria-label="全选当前列表模组"></th><th>模组</th><th>保留偏好</th><th>规划结果</th></tr></thead><tbody id="mods"></tbody></table><div id="empty-list"><p>选择 Steam 的 108600 目录或本地 mods 目录，开始规划。</p><button id="demo">试用车辆互斥示例</button></div><p id="no-match" hidden>没有符合筛选条件的模组。</p></div>
 <details id="advanced"><summary>玩法要求与手动规则</summary><label>每行至少启用一个模组 ID，多个候选用逗号分隔<textarea id="groups" placeholder="VehiclePackA, VehiclePackB"></textarea></label><details><summary>添加手动规则</summary><div class="controls"><label>模组 ID<input id="left" list="ids"></label><label>关系<select id="ruleType"><option value="clashes">与之互斥</option><option value="requires">需要</option><option value="after">在其后加载</option></select></label><label>目标 ID<input id="right" list="ids"></label><button id="addRule">添加规则</button></div><div id="manual"></div></details><datalist id="ids"></datalist></details>
 </section>
 <section class="recommend panel" aria-labelledby="recommend-title"><header><h2 id="recommend-title">推荐组合</h2><button id="solve">重新计算</button></header>
 <p id="status" role="status"></p><div id="result"></div><footer><button class="primary-pick" id="export" disabled>导出 PZMM 配置</button></footer></section></div></main>
 <dialog id="settings" class="plan-dialog"><div class="dialog-head"><h2>工作台选项</h2><button data-close aria-label="关闭选项">×</button></div><div class="option-list"><button id="save">保存工作台</button><label class="pick">恢复工作台<input id="restore" type="file" accept=".json"></label><button id="small-demo">载入车辆示例</button><button id="atlas-demo">载入大型示例</button><button id="clear">清空工作台</button></div></dialog>
 <dialog id="relation" class="plan-dialog"><div class="dialog-head"><h2 id="focus">关系详情</h2><button data-close aria-label="关闭详情">×</button></div><div id="edges"></div></dialog>
+<dialog id="uninstall-dialog" class="plan-dialog uninstall-modal" aria-label="卸载删除模组确认">
+  <div class="dialog-head"><h2>🗑️ 一键卸载删除模组</h2><button data-close aria-label="关闭卸载窗口">×</button></div>
+  <div class="ws-body">
+    <p id="uninstall-summary" class="uninstall-summary"></p>
+    <div id="uninstall-dep-warn" class="semantic-card high" hidden></div>
+    <div id="uninstall-list" class="ws-list uninstall-preview"></div>
+    <label class="clean-option">
+      <input type="checkbox" id="uninstall-residuals" checked>
+      <div>
+        <strong>同时彻底清理相关残留文件（推荐）</strong>
+        <small>一并清除隔离包缓存（packages / mount-cache）、default.txt 与工作台幽灵引用、以及 Zomboid/Lua 下同名的模组残留配置文件。<b>绝不触碰任何游戏存档（Saves）</b>。</small>
+      </div>
+    </label>
+    <label class="clean-option" id="uninstall-unsub-wrap">
+      <input type="checkbox" id="uninstall-unsub" checked>
+      <div>
+        <strong>同步在运行中的 Steam 客户端取消创意工坊订阅</strong>
+        <small>防止删除本地目录后 Steam 在后台再次自动重新下载该模组。</small>
+      </div>
+    </label>
+    <div class="uninstall-footer">
+      <button type="button" data-close>取消</button>
+      <button type="button" id="confirm-uninstall" class="danger-btn">🗑️ 确认彻底卸载删除</button>
+    </div>
+  </div>
+</dialog>
 <dialog id="workshop-dialog" class="plan-dialog workshop-modal" aria-label="创意工坊搜索与缺失文件一键下载">
   <div class="dialog-head"><h2>🔍 创意工坊搜索与缺失前置一键下载</h2><button data-close aria-label="关闭工坊窗口">×</button></div>
   <div class="ws-body">

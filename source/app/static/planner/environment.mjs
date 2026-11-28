@@ -132,6 +132,16 @@ export function connectEnvironment({library,draft,missingIds,parents,saveLock,on
       });
       return result;
     },
+    uninstallMods: async ({ mods, cleanResiduals, unsubscribe }) => {
+      let result = null;
+      await run(`正在彻底卸载删除 ${mods.length} 个模组${cleanResiduals ? '并清理残留缓存与配置' : ''}…`, async () => {
+        result = await call('uninstall', { mods, cleanResiduals, unsubscribe });
+        scanData(result, true, false);
+        const rep = result.uninstallReport || {};
+        message(`已卸载 ${(rep.removedIds || mods).length} 个模组（删除 ${rep.removedDirsCount || 0} 个目录${cleanResiduals ? `，清理 ${rep.residualsCleaned || 0} 处残留` : ''}）。`);
+      });
+      return result;
+    },
     rollbackTo: targetKey => run('正在回滚至指定原子提交…', async () => { paint(await call('rollback', { targetKey })); if (scanned) scanData(await call('scan')); message('已回滚至所选提交。'); }),
     switchProfile: targetName => run('切换配置流派…', async () => { el('env-name').value = targetName; if (scanned) scanData(await call('scan')); else await state(); message('已切换至流派：' + targetName); }),
     createProfile: (targetName, cloneFrom) => run('创建隔离流派…', async () => { el('env-name').value = targetName; paint(await call('profile_create', { targetName, cloneFrom })); if (scanned) scanData(await call('scan')); message('已创建独立隔离流派：' + targetName); }),

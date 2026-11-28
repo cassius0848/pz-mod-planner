@@ -798,6 +798,232 @@ class Environments:
             if c['key']==s['active']:c['status']='verified'
         atomic(self.profile(name)/'state.json',s);return s
 
+    def uninstall_mods(self,mod_ids,clean_residuals=True,unsubscribe=True,zomboid_home=None):
+        """Cleanly uninstall selected mods and optionally purge caches, config refs, and Lua residuals."""
+        self.idle()
+        target_set={modid(m) for m in mod_ids if m and m!='PZPlannerMenu'}
+        if not target_set:
+            raise ValueError('请至少选择一个可卸载的第三方模组')
+        if not self.roots or not self.game:
+            self.scan(include_files=False)
+        _,libs=self.install()
+        companion=(Path(__file__).resolve().parents[2]/'companion/mods').resolve()
+        synced=self.store/'steamcmd/steamapps/workshop/content/108600'
+        allowed_bases=[p.resolve() for p in [*libs,synced] if p.exists() and not linked(p) and p.resolve()!=companion]
+
+        def is_safe_mod_path(p):
+            if not p.exists() or linked(p):return False
+            rp=p.resolve()
+            if rp==companion or rp.is_relative_to(companion):return False
+            return any(rp!=base and rp.is_relative_to(base) for base in allowed_bases)
+
+        # Map all installed mod roots -> mod IDs
+        root_ids={}
+        root_workshop={}
+        for uri,(root,witem) in list(self.roots.items()):
+            for p in [root/'mod.info',*(d/'mod.info' for d in root.iterdir() if d.is_dir() and not linked(d))]:
+                if p.is_file() and not linked(p):
+                    mid=fields(p).get('id','').lstrip('\\').strip()
+                    if mid:
+                        root_ids.setdefault(root,set()).add(mid)
+                        root_workshop[root]=witem
+
+        removed_dirs=[]
+        removed_ids=set()
+        removed_maps=set()
+        candidate_hashes=set()
+        unsub_items=set()
+
+        # Group roots to handle single-mod vs multi-mod Workshop bundles safely
+        matching_roots=[r for r,mids in root_ids.items() if mids & target_set]
+        processed_parents=set()
+        for root in matching_roots:
+            if not root.exists() or not is_safe_mod_path(root):
+                continue
+            witem=root_workshop.get(root,'')
+            try:
+                candidate_hashes.add(tree(root))
+            except Exception:
+                pass
+            if self.build:
+                try:
+                    removed_maps.update(m for m in mod_maps(root,self.build['version']) if m!='Muldraugh, KY')
+                except Exception:
+                    pass
+            removed_ids.update(root_ids.get(root,set()) & target_set)
+
+            if witem and root.parent.name=='mods':
+                item_dir=root.parents[1]
+                if item_dir in processed_parents:
+                    continue
+                # Check if ALL sub-mods inside this Workshop item are being uninstalled
+                sibling_mods=[d for d in (item_dir/'mods').iterdir() if d.is_dir() and not linked(d)] if (item_dir/'mods').is_dir() else []
+                sibling_ids=set()
+                for sib in sibling_mods:
+                    if sib in root_ids:
+                        sibling_ids.update(root_ids[sib])
+                    else:
+                        for mp in sib.rglob('mod.info'):
+                            if mp.is_file():
+                                mid=fields(mp).get('id','').lstrip('\\').strip()
+                                if mid:sibling_ids.add(mid)
+                if sibling_ids and sibling_ids<=target_set and is_safe_mod_path(item_dir):
+                    force_rmtree(item_dir)
+                    processed_parents.add(item_dir)
+                    removed_dirs.append(str(item_dir))
+                    unsub_items.add(witem)
+                else:
+                    force_rmtree(root)
+                    removed_dirs.append(str(root))
+            else:
+                force_rmtree(root)
+                removed_dirs.append(str(root))
+
+        # Even if mod files were already missing on disk, still allow residual cleanup for target_set
+        unsubscribed=[]
+        if unsubscribe and unsub_items and self.game:
+            unsubscribed=_try_steam_unsubscribe(self.game,sorted(unsub_items))
+
+        residuals_count=0
+        if clean_residuals:
+            # 1. Clean sources.json index
+            index_file=self.store/'sources.json'
+            if index_file.is_file():
+                try:
+                    smap=json.loads(index_file.read_bytes())
+                    before_len=len(smap)
+                    for mid in target_set:smap.pop(mid,None)
+                    if len(smap)!=before_len:
+                        atomic(index_file,smap)
+                        residuals_count+=before_len-len(smap)
+                except Exception:
+                    pass
+
+            # 2. Clean unreferenced content-addressed packages & mount-cache views
+            kept_hashes=set()
+            for st_file in (self.store/'profiles').glob('*/state.json'):
+                try:
+                    st=json.loads(st_file.read_bytes())
+                    for lkey in (st.get('good'),):
+                        if lkey:
+                            lk=self.lock(lkey)
+                            for mid,pkg in lk.get('packages',{}).items():
+                                if mid not in target_set:
+                                    kept_hashes.add(pkg.get('sha256',''))
+                except Exception:
+                    pass
+            mounts_dir=self.store/'mount-cache'
+            for h in candidate_hashes:
+                if h and h not in kept_hashes:
+                    pkg_dir=self.packages/h
+                    if pkg_dir.is_dir():
+                        force_rmtree(pkg_dir)
+                        residuals_count+=1
+                    if mounts_dir.is_dir():
+                        for mentry in mounts_dir.glob(h+'*'):
+                            if mentry.is_dir():force_rmtree(mentry)
+                            else:mentry.unlink(missing_ok=True)
+                            residuals_count+=1
+
+            # 3. Scrub ghost mod/map references from Zomboid/mods/default.txt (never touches Saves!)
+            zhome=Path(zomboid_home) if zomboid_home else (Path.home()/'Zomboid')
+            default_txt=zhome/'mods/default.txt'
+            if default_txt.is_file() and not linked(default_txt):
+                raw_txt=default_txt.read_text(encoding='utf-8-sig',errors='replace')
+                kept_lines=[]
+                changed_txt=False
+                for line in raw_txt.splitlines(keepends=True):
+                    m_mod=re.match(r'^\s*mod\s*=\s*\\?(.+?)\s*,?\s*$',line)
+                    if m_mod and m_mod[1].strip() in target_set:
+                        changed_txt=True;residuals_count+=1;continue
+                    m_map=re.match(r'^\s*map\s*=\s*(.+?)\s*,?\s*$',line)
+                    if m_map and m_map[1].strip() in removed_maps:
+                        changed_txt=True;residuals_count+=1;continue
+                    kept_lines.append(line)
+                if changed_txt:
+                    default_txt.write_text(''.join(kept_lines),encoding='utf-8')
+
+            # 4. Clean mod-specific Lua config/cache residuals in Zomboid/Lua (never touches Saves!)
+            lua_dir=zhome/'Lua'
+            if lua_dir.is_dir() and not linked(lua_dir):
+                low_targets={m.lower() for m in target_set if re.fullmatch(r'[A-Za-z0-9_.\-]{2,120}',m)}
+                for child in list(lua_dir.iterdir()):
+                    if linked(child):continue
+                    cname=child.name.lower()
+                    cstem=child.stem.lower()
+                    if child.is_dir() and cname in low_targets:
+                        force_rmtree(child);residuals_count+=1
+                    elif child.is_file() and child.suffix.lower() in ('.ini','.cfg','.json','.txt','.xml') and (
+                        cstem in low_targets or any(cstem==f'{t}_config' or cstem==f'{t}_settings' for t in low_targets)
+                    ):
+                        child.unlink(missing_ok=True);residuals_count+=1
+
+        return {
+            'removedIds':sorted(removed_ids | target_set),
+            'removedDirsCount':len(removed_dirs),
+            'residualsCleaned':residuals_count,
+            'unsubscribed':unsubscribed
+        }
+
+
+def _try_steam_unsubscribe(game_dir,workshop_ids):
+    """Best-effort unsubscribe via steam_api64.dll in an isolated short-lived subprocess."""
+    if os.name!='nt' or not workshop_ids:return []
+    dll=Path(game_dir)/'steam_api64.dll'
+    if not dll.is_file():return []
+    script=(
+        "import ctypes, json, os, sys, time\n"
+        "dll_path, ids = sys.argv[1], json.loads(sys.argv[2])\n"
+        "lib = ctypes.CDLL(dll_path)\n"
+        "ok = False\n"
+        "try:\n"
+        "    init_flat = getattr(lib, 'SteamAPI_InitFlat', None)\n"
+        "    if init_flat:\n"
+        "        buf = ctypes.create_string_buffer(1024)\n"
+        "        ok = (init_flat(buf) == 0)\n"
+        "    else:\n"
+        "        init_fn = getattr(lib, 'SteamAPI_Init')\n"
+        "        init_fn.restype = ctypes.c_bool\n"
+        "        ok = bool(init_fn())\n"
+        "except Exception:\n"
+        "    ok = False\n"
+        "if not ok: print('[]'); raise SystemExit(0)\n"
+        "done_ids = []\n"
+        "try:\n"
+        "    ugc_fn = None\n"
+        "    for v in ('v021','v020','v018','v017','v016','v015','v014'):\n"
+        "        ugc_fn = getattr(lib, f'SteamAPI_SteamUGC_{v}', None)\n"
+        "        if ugc_fn: break\n"
+        "    if ugc_fn:\n"
+        "        ugc_fn.restype = ctypes.c_void_p\n"
+        "        ugc = ugc_fn()\n"
+        "        unsub = getattr(lib, 'SteamAPI_ISteamUGC_UnsubscribeItem')\n"
+        "        unsub.argtypes = [ctypes.c_void_p, ctypes.c_uint64]\n"
+        "        unsub.restype = ctypes.c_uint64\n"
+        "        run_cb = getattr(lib, 'SteamAPI_RunCallbacks', None)\n"
+        "        for wid in ids:\n"
+        "            if unsub(ugc, int(wid)): done_ids.append(wid)\n"
+        "        if run_cb:\n"
+        "            for _ in range(6): run_cb(); time.sleep(0.05)\n"
+        "finally:\n"
+        "    try: lib.SteamAPI_Shutdown()\n"
+        "    except Exception: pass\n"
+        "print(json.dumps(done_ids))\n"
+    )
+    env_vars=os.environ.copy()
+    env_vars['SteamAppId']='108600'
+    env_vars['SteamGameId']='108600'
+    try:
+        import sys
+        res=subprocess.run(
+            [sys.executable,'-B','-c',script,str(dll),json.dumps([str(x) for x in workshop_ids[:50]])],
+            env=env_vars,capture_output=True,text=True,timeout=6,creationflags=0x08000000
+        )
+        last=(res.stdout or '').strip().splitlines()[-1:]
+        return json.loads(last[0]) if last else []
+    except Exception:
+        return []
+
 def skip_links(folder,names):
     return [name for name in names if linked(Path(folder)/name)]
 
