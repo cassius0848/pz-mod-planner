@@ -1,13 +1,68 @@
 import assert from 'node:assert/strict';
-import {plan,arrange} from '../static/planner/engine.mjs';
+import {readFileSync, writeFileSync, unlinkSync, existsSync} from 'node:fs';
+import {execFileSync} from 'node:child_process';
+import {join, resolve, dirname} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {plan,arrange,analyzeDependencies} from '../static/planner/engine.mjs';
 import {parseProfile,makeRows} from '../static/planner/catalog.mjs';
-const row=(id,opts={})=>({id,on:false,clashes:[],requires:[],after:[],before:[],...opts});
+import {mediaIndex,summarizeSemanticOverlaps} from '../static/planner/overlaps.mjs';
+import {runPreflightCheck,analyzeCrashLogText,createPortableBisect} from '../static/planner/preflight.mjs';
+import {makeAtlas} from '../static/planner/atlas-data.mjs';
+
+const row=(id,opts={})=>({id,name:opts.name||id,on:false,clashes:[],requires:[],after:[],before:[],source:`mods/${id}/mod.info`,...opts});
 assert.deepEqual(parseProfile('VERSION = 1,\nmods {\n mod = \\A,\n mod = B,\n}\nmaps {\nmap = World,\n}'),{order:['A','B'],maps:['World']});
 const versions=['','42/','42.13/','42.21/'].map(v=>({path:'mods/X/'+v+'mod.info',text:'id=X\nname='+v+'\nversionMax=42.13'}));
 assert.equal(makeRows(versions,[],'42.13.3')[0].name,'42.13/');
 assert.equal(makeRows(versions,[],'42.13.3')[0].problem,'');
 assert.ok(makeRows(versions,[],'42.20')[0].problem);
 assert.ok(makeRows([],['M'],'41')[0].missing);
+
+// Test DAG smart ordering (Core framework first, Patch/Translation last)
+const smartChain=[row('ModUI',{name:'生存界面'}),row('ModUI_CN',{name:'生存界面汉化补丁'}),row('TsarsLib',{name:'TsarsLib Framework'})];
+const smartOrder=arrange(smartChain,new Set(['ModUI','ModUI_CN','TsarsLib']),{smartOrder:true}).order;
+assert.equal(smartOrder[0],'TsarsLib');
+assert.equal(smartOrder[2],'ModUI_CN');
+
+// Test auto dependency discovery & blocker preview spine
+const depRows=[row('Core'),row('CarPack',{on:true,requires:['Core','MissingFramework']})];
+const missingDeps=analyzeDependencies(depRows,new Map());
+assert.equal(missingDeps.length,1);
+assert.equal(missingDeps[0].id,'MissingFramework');
+
+const clashRows=[row('Core'),row('A',{requires:['Core'],clashes:['B']}),row('B',{requires:['Core']})];
+const blockedSolve=plan(clashRows,new Map([['A','must'],['B','must']]));
+assert.equal(blockedSolve.best,undefined);
+assert.ok(blockedSolve.previewOrder?.length >= 2);
+const blockedAtlas=makeAtlas(clashRows,[{from:'A',type:'clashes',to:'B'}],()=>new Map(),null,blockedSolve);
+assert.equal(blockedAtlas.healthy,false);
+assert.ok(blockedAtlas.blockedIds.size > 0);
+
+// Test semantic conflict down-projection (skeleton / animation override recommendation)
+const semRows=[
+  row('TacAnim',{name:'战术动作包',source:'mods/TacAnim/mod.info',on:true}),
+  row('HDModel',{name:'高清人物模型',source:'mods/HDModel/mod.info',on:true})
+];
+const semIdx=mediaIndex(semRows,['mods/TacAnim/media/anims_x/bob/skeleton.anim','mods/HDModel/media/anims_x/bob/skeleton.anim']);
+const semSummary=summarizeSemanticOverlaps(['TacAnim','HDModel'],semRows,semIdx,new Map());
+assert.equal(semSummary.length,1);
+assert.ok(semSummary[0].domain.includes('角色骨骼'));
+assert.equal(semSummary[0].recommended,'TacAnim');
+assert.equal(semSummary[0].canSwap,true);
+
+// Test preflight check & crash log pinpointing & O(log2 N) portable bisect
+const pf=runPreflightCheck({rows:semRows,solution:['TacAnim','HDModel'],lastSolve:{best:{order:['TacAnim','HDModel']},autoDeps:[],missingDeps:[]},state:{version:'42.22',choices:[],maps:[]},overlaps:semIdx});
+assert.equal(pf.level,'warn');
+assert.ok(pf.quickFixes.some(f=>f.kind==='swap_overrides'));
+
+const crashRes=analyzeCrashLogText('STACK TRACE\nfunction: update -- file: x.lua line # 9 | MOD: 高清人物模型\n',semRows,['TacAnim','HDModel']);
+assert.equal(crashRes.suspects[0],'HDModel');
+
+const eightMods=Array.from({length:8},(_,i)=>row('M'+i,{requires:i>0?['M0']:[]}));
+const bisect=createPortableBisect(eightMods.map(r=>r.id),eightMods,['M6']);
+assert.ok(!bisect.next.includes('M6'));
+bisect.feedback(false); // Without M6 it didn't crash -> M6 isolated in 1 step!
+assert.deepEqual(bisect.culprits,['M6']);
+
 const chain=[row('Core'),row('A',{requires:['Core']}),row('B')];
 assert.deepEqual(arrange(chain,new Set(['Core','A','B'])).order,['Core','A','B']);
 assert.equal(plan(chain,new Map(),[],0).cutoff,true);
@@ -39,4 +94,20 @@ for(let run=0;run<400;run++){
   assert.equal(res.cutoff,false);
   assert.deepEqual(res.best?.score,optimum,'oracle sample '+run);
 }
-console.log('OK · catalog, missing files, stable order, cutoff and 400 exhaustive comparisons');
+
+// Validate bundled portable/planner.html inline ES module syntax (zero identifier collisions)
+const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const portableHtmlPath = join(rootDir, 'portable', 'planner.html');
+if (existsSync(portableHtmlPath)) {
+  const html = readFileSync(portableHtmlPath, 'utf8');
+  const m = html.match(/<script type="module">([\s\S]*?)<\/script>/);
+  assert.ok(m && m[1].length > 1000, 'portable/planner.html inline module missing');
+  const tmpCheck = join(rootDir, 'cache', 'bundle-syntax-check.mjs');
+  writeFileSync(tmpCheck, m[1], 'utf8');
+  try {
+    execFileSync(process.execPath, ['--check', tmpCheck], { stdio: 'pipe' });
+  } finally {
+    try { unlinkSync(tmpCheck); } catch {}
+  }
+}
+console.log('OK · solver, smart DAG order, semantic overlaps, preflight, crash pinpointer, bisect, portable bundle syntax & 400 exhaustive oracle tests');

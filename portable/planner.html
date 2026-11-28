@@ -1,13 +1,170 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>组合规划 · Project Zomboid</title><style>*{box-sizing:border-box}html{color-scheme:dark;background:#171c1a;color:#e5e8df;font:15px/1.55 "Segoe UI","Microsoft YaHei",sans-serif}body{margin:0}header,main{max-width:1170px;margin:auto;padding:20px 28px}header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #48524a}small{letter-spacing:.14em;color:#adbb9b}h1,h2,h3{margin:0 0 10px;line-height:1.35}h1{font-size:clamp(24px,4vw,38px)}h2{font-size:20px}h3{font-size:16px}section{background:#222924;border:1px solid #3c4840;border-radius:9px;padding:18px;margin-bottom:18px}p,.muted{color:#bac6b9}p{margin:8px 0 12px}button,input,select,textarea{font:inherit;color:inherit;background:#172019;border:1px solid #647369;border-radius:4px;padding:6px 9px}button,summary,select{cursor:pointer}button:hover,button:focus-visible{border-color:#d9eab5}button:disabled{opacity:.45;cursor:default}.primary{background:#c6db95;color:#182016;font-weight:bold}label{display:grid;gap:4px;color:#ced8c9;font-size:14px;min-width:0}.controls{display:flex;align-items:end;flex-wrap:wrap;gap:12px}.controls input{max-width:100%}textarea{height:40px}details{margin:14px 0}summary{color:#c6db95}.catalog{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);margin-top:14px;gap:14px}.scroll,aside{height:340px;overflow:auto;background:#19201b;border:1px solid #354137;border-radius:4px}aside{padding:14px;overflow-wrap:anywhere}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:7px 10px;border-bottom:1px solid #354137}th{position:sticky;top:0;background:#2f3931}.mod{border:0;background:transparent;text-align:left;padding:0;color:#d9eab5}.mod[aria-pressed=true]{text-decoration:underline}.id{font:12px monospace;color:#a8b4a8;display:block;overflow-wrap:anywhere}.edge{border-left:3px solid #83b5a6;padding:5px 9px;margin:6px 0;background:#222c26}.edge.clashes,.warning{border-color:#e59877;color:#ffb79c}.edge small{display:block;letter-spacing:normal;overflow-wrap:anywhere}#status{margin-top:12px;font-weight:bold;color:#d0dfb6}#result ol,#result ul{max-height:340px;overflow:auto}.rule{margin:5px}.rule button{margin-left:8px}@media(max-width:760px){header,main{padding:12px}.catalog{grid-template-columns:1fr}aside{height:190px}section{padding:12px}}
-.endpoint{font-size:13px;padding:2px 5px}.endpoint:disabled{opacity:.9}.paths{white-space:pre-wrap;font:12px/1.6 monospace}</style></head>
-<body><header><div><small>PROJECT ZOMBOID</small><h1>模组组合规划器</h1></div><button id="demo">载入示例</button></header>
-<main><section><h2>模组库</h2><div class="controls"><label>目标游戏版本（请核对）<input id="version" value="41.78.16" placeholder="41.78.16"></label><label>添加模组文件夹<input type="file" id="folder" webkitdirectory multiple></label><label>读取已启用配置<input type="file" id="profile" accept=".txt"></label></div><p id="source">选择 Workshop 的 108600 目录或本地 mods 目录。可分次添加不同目录。default.txt 用于识别原有组合。</p><button id="clear">清空工作台</button></section>
-<section><h2>保留偏好与关系</h2><div class="controls"><label>查找名称或 ID<input id="search" type="search"></label><label>玩法替代组（每行至少启用一个 ID）<textarea id="groups" placeholder="VehiclePackA, VehiclePackB"></textarea></label></div>
-<details><summary>添加手动规则</summary><div class="controls"><label>模组 ID<input id="left" list="ids"></label><label>关系<select id="ruleType"><option value="clashes">与之互斥</option><option value="requires">需要</option><option value="after">在其后加载</option></select></label><label>目标 ID<input id="right" list="ids"></label><button id="addRule">添加规则</button></div><div id="manual"></div></details>
-<datalist id="ids"></datalist><div class="catalog"><div class="scroll"><table><thead><tr><th>模组 / 查看关系</th><th>保留设置</th></tr></thead><tbody id="mods"></tbody></table></div><aside><h3 id="focus">关系详情</h3><div id="edges">点击模组名称查看关系和证据。</div></aside></div></section>
-<section><h2>组合与加载顺序</h2><p>先满足必选、禁用、版本、依赖和互斥规则，再依次保留高、中、低优先级与原有模组，最后尽量少新增。声明之外的 Lua 和存档兼容性仍需进游戏验证。</p><div class="controls"><button class="primary" id="solve">计算组合</button><button id="export" disabled>导出 PZMM 配置</button><button id="save">保存规划工作台</button><label>恢复工作台<input id="restore" type="file" accept=".json"></label></div><div id="status" role="status"></div><div id="result"></div></section></main><script type="module">// Local, read-only planning over the supplied catalog. No file or network operations.
-function arrange(rows, selected) {
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>组合规划 · Project Zomboid</title>
+<style>/*! tailwindcss v4.3.5 | MIT License | https://tailwindcss.com */
+.pointer-events-none{pointer-events:none}.absolute{position:absolute}.relative{position:relative}.flex{display:flex}.hidden{display:none}.items-center{align-items:center}.overflow-hidden{overflow:hidden}
+@font-face{font-family:"IBM Plex Mono";src:url(data:font/woff2;base64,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) format("woff2");font-weight:400;font-display:swap}
+:root{--void:#050608;--hud:#0a0c10;--line:#1e242e;--ink:#e2e8f0;--meta:#64748b;--cyan:#38bdf8;--red:#ff3b5c;--amber:#f59e0b;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;color:var(--ink);background:var(--void);font:13px/1.5 "IBM Plex Mono","JetBrains Mono","Fira Code",monospace}button,input,select,textarea{font:inherit}button,summary{cursor:pointer}button{border:1px solid var(--line);background:var(--hud);color:var(--ink);padding:6px 12px;border-radius:0}button:hover,summary:hover{color:white;border-color:#63768c}button:disabled{opacity:.55;cursor:default}button:focus-visible,input:focus-visible,summary:focus-visible,select:focus-visible,textarea:focus-visible,canvas:focus-visible{outline:1px solid var(--cyan);outline-offset:-1px}[hidden]{display:none!important}
+small,.stage-caption,.crumb,.telemetry header span{font-size:10px;letter-spacing:.08em;font-weight:400;color:var(--meta)}.topbar{height:36px;display:flex;align-items:center;border-bottom:1px solid var(--line);background:var(--hud);padding:0 18px;gap:20px;white-space:nowrap}.brand{font-size:12px;letter-spacing:.06em}.slash,.crumb span{color:var(--meta);padding:0 5px}.mark{display:inline-grid;place-items:center;width:18px;height:18px;border:1px solid #44516a;color:#c5e8fa;margin-right:6px;line-height:1}.meters{display:flex;height:100%;align-items:center;margin-left:auto}.meters>span,.meters>button{display:flex;align-items:center;gap:9px;height:100%;border:0;border-left:1px solid var(--line);padding:0 15px}.meters b{font-size:18px;font-weight:400;font-variant-numeric:tabular-nums}.has-alert{color:var(--red)}
+.deck{height:calc(100vh - 36px);height:calc(100dvh - 36px);min-height:385px;display:grid;grid-template-rows:minmax(0,1fr) 120px}.stage{position:relative;isolation:isolate;overflow:hidden;background-color:var(--void);background-image:radial-gradient(#25304166 .7px,transparent .8px);background-size:26px 26px}.stage>canvas{display:block;width:100%;height:100%;touch-action:none;cursor:grab}.stage>canvas.drag{cursor:grabbing}.stage>canvas.probing{cursor:crosshair}
+.stage-head{position:absolute;top:30px;left:32px;pointer-events:none}.stage-caption{color:#97a8ba;display:flex;align-items:center;gap:8px}.signal{width:18px;height:1px;background:var(--cyan)}h1{font-size:clamp(22px,2.2vw,36px);line-height:1.15;letter-spacing:.03em;margin:9px 0;color:#ecf4ff;font-weight:500}#context{font-size:11px;color:#8798ae}.stage-tools{position:absolute;top:26px;right:26px;display:flex;gap:6px}.stage-tools button{font-size:12px;min-height:31px}.primary{color:#d6f3ff;border-color:#335b73;background:#0b1820}#xray[aria-pressed=true]{color:var(--red);border-color:var(--red)}.legend,.viewport-controls{position:absolute;bottom:18px;display:flex;align-items:center;background:var(--void);color:#97a8ba;font-size:10px}.legend{left:32px;gap:7px;pointer-events:none}.key{display:inline-block;width:17px;height:1px;margin-left:6px}.spine{background:white;box-shadow:0 0 4px #6366f1}.link{background:var(--cyan)}.alert{border-top:1px dashed var(--red)}.dust{width:4px;height:4px;border-radius:50%;background:#637084}.viewport-controls{right:26px;gap:0;border:1px solid var(--line)}.viewport-controls button{border:0;width:30px;height:28px;padding:0;font-size:16px}.viewport-controls output{min-width:43px;text-align:center}.viewport-controls #fit{border-left:1px solid var(--line)}
+#annotations{position:absolute;inset:0;pointer-events:none;overflow:hidden}.annotation,.edge-tag{position:absolute;white-space:nowrap;font-size:10px;padding:2px 5px;line-height:14px;color:#bccbdc;background:var(--void);border:1px solid transparent;transform:translateY(-50%);max-width:22vw;text-overflow:ellipsis;overflow:hidden}.annotation.probe{border-color:var(--amber);color:var(--ink)}.edge-tag{color:var(--amber);transform:translate(-50%,-50%);font-size:9px;padding:0 2px}.edge-tag.hard{color:var(--red)}#no-graph{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);text-align:center;color:#93a2b6;font-size:12px;pointer-events:none}
+#inspector{position:absolute;right:0;top:68px;bottom:58px;width:280px;background:var(--hud);border:1px solid var(--line);border-right:0;display:flex;flex-direction:column;z-index:4}#inspector header,.dialog-head,.telemetry header{display:flex;align-items:center;justify-content:space-between}#inspector header{min-height:34px;border-bottom:1px solid var(--line);padding:0 12px}#inspector header button,.dialog-head button{padding:0 5px;border:0;font-size:18px}#probe-content{padding:13px;overflow:auto;overflow-wrap:anywhere}#probe-content h2{font-size:17px;font-weight:400;margin:0 0 9px}#probe-content p{font-size:12px;color:#91a1b5}#probe-content h3{margin:17px 0 6px;font-size:11px;color:#9aacc0}.badge{font-size:10px;letter-spacing:.06em;border:1px solid var(--line);padding:1px 4px;color:#a9bfd3}.badge.over{color:var(--amber)}.badge.conf{color:var(--red)}.badge.ok{color:var(--cyan)}.probe-row{display:block;font-size:11px;text-align:left;width:100%;padding:6px;border:0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}.paths,.file-entry{white-space:pre-wrap;font-size:11px;color:#b5c2d0;overflow-wrap:anywhere}.file-entry{margin:7px 0;padding-left:7px;border-left:1px solid var(--amber)}
+.telemetry{display:grid;grid-template-columns:1.4fr 1fr 1fr;background:var(--hud);border-top:1px solid var(--line)}.telemetry section{padding:11px 20px 8px;min-width:0;overflow:hidden;border-right:1px solid var(--line)}.telemetry section:last-child{border:0}.telemetry header{margin-bottom:8px;min-height:18px}.telemetry header button{border:0;padding:0;color:#94a7bb;font-size:11px}.telemetry ol{margin:0;padding:0;list-style:none;max-height:68px;overflow:auto}.telemetry li{font-size:11px;line-height:18px;color:#afbdcc}.telemetry time{color:var(--meta);margin-right:10px}.telemetry canvas{width:100%;height:62px;display:block}.coverage{display:flex;align-items:center;gap:14px}.coverage b{font-size:24px;font-weight:400}.coverage div div{font-size:10px;color:#99a9bc}#gauge{height:46px;width:46px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(var(--cyan) var(--fill,0%),var(--line) 0)}#gauge i{width:42px;height:42px;background:var(--hud);border-radius:50%}
+dialog{color:var(--ink);background:var(--hud);border:1px solid #415064;width:min(850px,94vw);max-height:86dvh;padding:0}dialog::backdrop{background:#020305bf}.dialog-head{position:sticky;top:0;z-index:2;background:var(--hud);border-bottom:1px solid var(--line);padding:12px 18px}h2,h3{font-weight:400}.dialog-head h2{font-size:18px;margin:0}dialog section{padding:14px 18px;border-bottom:1px solid var(--line)}dialog h3{margin:0 0 10px;font-size:14px}dialog p,#source,.id{color:#94a3b8;font-size:11px}.controls{display:flex;align-items:end;gap:10px;flex-wrap:wrap}.controls label{display:grid;gap:3px;font-size:11px}.controls input,.controls textarea,.controls select,.catalog select{border:1px solid #344255;background:#07090d;color:var(--ink);padding:5px;max-width:100%}input[type=file]{width:190px}summary{color:#adc1d5;margin:10px 0}.catalog{display:grid;grid-template-columns:1.2fr 1fr;gap:12px}.catalog>*{max-height:340px;overflow:auto;border:1px solid var(--line);padding:8px}.catalog table{border-collapse:collapse;width:100%;text-align:left}.catalog th,.catalog td{padding:4px;border-bottom:1px solid var(--line);font-size:11px}.mod,.endpoint{padding:2px 4px}.id{display:block;overflow-wrap:anywhere}.edge{margin:5px 0}.edge small{display:block}.warning{color:var(--amber)}#result ol,#result ul{max-height:29vh;overflow:auto}#report #status{padding-bottom:10px}.rule button{margin-left:8px}
+@media(max-width:900px){.crumb{display:none}.meters>span,.meters>button{padding:0 9px;gap:4px}.stage-head{left:18px}.stage-tools{right:14px}.legend{left:12px}.viewport-controls{right:12px}.telemetry section{padding:9px 10px}}
+@media(max-width:620px){.topbar{gap:4px;padding:0 6px}.brand{font-size:9px}.mark{display:none}.meters>span,.meters>button{flex-direction:column;justify-content:center;gap:0;padding:0 4px}.meters small{font-size:7px;letter-spacing:0}.meters b{font-size:14px;line-height:1}.stage-head{top:12px;left:12px}.stage-tools{top:88px;left:12px;right:auto}.legend{bottom:48px;font-size:8px;gap:3px}.telemetry{grid-template-columns:1.22fr .72fr .85fr}.telemetry small,.telemetry header span{font-size:8px;letter-spacing:0}.telemetry header{display:block}.telemetry header button{display:block;font-size:9px}.telemetry header span{display:none}.coverage{gap:6px;flex-wrap:wrap}.coverage b{font-size:17px}#gauge{width:24px;height:24px}#gauge i{width:20px;height:20px}.telemetry time{display:none}.telemetry li{font-size:9px}.catalog{grid-template-columns:1fr}#inspector{top:126px;bottom:45px;width:min(280px,85vw)}.annotation{max-width:27vw;font-size:9px}}
+
+.stage>canvas.pulse-layer{position:absolute;inset:0;pointer-events:none}.stage-head,.stage-tools{z-index:1}
+/* The planning surface uses native controls and a reading-oriented layout. */
+body{background:#f4f5f2}
+.planner-home,.plan-dialog{--text:#202c27;--muted:#5c6961;--border:#c9d0ca;--accent:#215d48;color:var(--text);color-scheme:light;font:15px/1.5 system-ui,"Microsoft YaHei",sans-serif}
+.planner-home{max-width:1420px;margin:auto;padding:28px clamp(16px,3vw,48px) 36px}
+.plan-header,.panel>header,.imports,.tools,.version,.option-list{display:flex;align-items:center;gap:12px}
+.plan-header,.panel>header{justify-content:space-between}.plan-header{padding-bottom:21px}.plan-header h1{font:650 clamp(24px,3vw,32px)/1.3 system-ui;margin:0;color:var(--text);letter-spacing:0}.plan-header p{margin:5px 0 0;color:var(--muted)}
+.planner-home button,.plan-dialog button,.pick{font:inherit;color:var(--text);background:#fff;border:1px solid var(--border);border-radius:5px;padding:6px 12px;cursor:pointer}.planner-home button:hover,.plan-dialog button:hover,.pick:hover{border-color:var(--accent);color:var(--accent)}
+.planner-home :focus-visible,.plan-dialog :focus-visible,.pick:focus-within{outline:2px solid #287258;outline-offset:2px}
+.planner-home .primary-pick{background:var(--accent);color:#fff;border-color:var(--accent)}.planner-home .primary-pick:hover{color:white;background:#164e39}
+.imports{flex-wrap:wrap;border-block:1px solid var(--border);padding:13px 0}.imports #workspace-options{margin-left:auto}.pick{position:relative;display:inline-flex;align-items:center}.pick input{position:absolute;width:1px;height:1px;clip-path:inset(50%);overflow:hidden}
+.planner-home input,.planner-home select,.planner-home textarea{font:inherit;color:var(--text);background:white;border:1px solid var(--border);border-radius:4px;padding:5px 8px}.version{gap:7px;font-size:13px}.version input{width:100px}
+.planner-home #source{color:var(--muted);margin:10px 0 18px;font-size:13px}
+.plan-columns{display:grid;grid-template-columns:minmax(0,1.18fr) minmax(0,1fr);gap:18px;align-items:start}.panel{background:white;border:1px solid var(--border);border-radius:7px;min-width:0;overflow:hidden}.panel>header{padding:16px 18px 10px}.panel h2,.plan-dialog h2{font-size:19px;font-weight:650;margin:0}.panel>header span,.tools label{font-size:13px;color:var(--muted)}.panel>header button{font-size:13px}
+.tools{padding:0 18px 12px;flex-wrap:wrap}.tools input{flex:1;min-width:100px}.tools select{font-size:13px}.list-scroll{max-height:57vh;overflow:auto}.library table{width:100%;border-collapse:collapse}.library th,.library td{text-align:left;padding:9px 14px;border-bottom:1px solid #e4e8e4}.library th{position:sticky;top:0;background:#edf1ed;color:var(--muted);font-size:12px;font-weight:600;white-space:nowrap}.library td:first-child{width:50%;overflow-wrap:anywhere}.library td select{font-size:13px}.library .id,.recommend li small{color:var(--muted);font-size:11px;letter-spacing:0}.planner-home .mod{font-weight:600;border:0;background:transparent;padding:0;text-align:left}.planner-home .mod:hover{text-decoration:underline}.decision{white-space:nowrap;font-size:13px;color:var(--muted)}.decision.included{color:var(--accent)}.decision.removed,.planner-home .warning,#move-note{color:#8b421e}
+#empty-list,#no-match{padding:14px 18px;color:var(--muted)}#empty-list p{margin:0 0 10px}.planner-home details{padding:12px 18px}.planner-home summary,.plan-dialog summary{color:#334d40;cursor:pointer;font-size:14px;margin:0}.planner-home details[open]>summary{margin-bottom:9px}.planner-home textarea{display:block;width:100%;margin-top:6px}.planner-home #advanced{border-top:1px solid var(--border)}#advanced>label{font-size:13px}
+.recommend #status{margin:3px 18px 9px;color:#44574b;font-size:14px}.recommend #result h3{font-size:13px;font-weight:600;background:#edf1ed;color:#47574c;padding:7px 18px;margin:12px 0 0}.recommend #result ol,.recommend #result ul{margin:0;padding:0;list-style:none;max-height:43vh;overflow:auto}.recommend ol li{display:grid;grid-template-columns:25px 1fr auto;align-items:center;gap:8px;padding:8px 16px;border-bottom:1px solid #e4e8e4}.recommend li small{display:block}.position{font:13px monospace;color:#65756b}.order-buttons{display:flex;gap:3px}.order-buttons button{padding:3px 8px;font-size:14px}.recommend details li{display:grid;gap:2px;font-size:13px;padding:6px 0;border-top:1px solid #e4e8e4}.recommend details li span{color:var(--muted)}.recommend #result>p,#move-note:not(:empty){margin:8px 16px;font-size:13px}.recommend footer{border-top:1px solid var(--border);padding:12px 18px}.recommend footer button:disabled{background:#e4e8e4;color:#69776c;border-color:transparent}
+.plan-dialog{background:#fff;color:var(--text);border:1px solid var(--border);border-radius:7px;width:min(520px,94vw)}.plan-dialog .dialog-head{background:#f4f5f2;border-color:var(--border)}.option-list{flex-wrap:wrap;padding:18px}.plan-dialog #edges{padding:16px}.plan-dialog #edges small,.plan-dialog .id,.plan-dialog .paths,.plan-dialog p{color:var(--muted)}.plan-dialog .edge{border-color:var(--border);background:#f2f5f2;padding:5px}
+#graph-view{color-scheme:dark;width:96vw;max-width:96vw;height:92dvh;max-height:92dvh;overflow:hidden;padding:0}#graph-view .deck{height:calc(100% - 36px);min-height:0}#graph-title{font-size:clamp(20px,2vw,31px);margin:5px 0}
+@media(max-width:800px){.plan-columns{grid-template-columns:1fr}.plan-header{align-items:start}.plan-header p{font-size:13px}.planner-home{padding:16px 12px}.imports{gap:7px}.imports #workspace-options{margin-left:0}.list-scroll{max-height:42vh}.plan-header button{white-space:nowrap}.library td,.library th{padding:7px}.tools{padding:0 12px 9px}.planner-home{font-size:14px}.library td:first-child{width:44%}}
+
+.env-panel{margin:0 0 16px}.env-panel fieldset{border:1px solid var(--border);background:#fff;border-radius:6px;padding:10px 15px;min-width:0}.env-panel legend{font-weight:650}.env-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}.env-bar input[list]{width:10em}.env-bar button,.env-bar .pick{font-size:13px}.env-panel p{font-size:13px;color:var(--muted);margin:5px 0}.env-panel details{padding:5px 0}.env-panel summary{font-size:13px}
+
+.tie-choice{margin:12px 16px;padding:10px;border:1px solid var(--border);background:#fffbeb;border-radius:6px}.tie-choice strong{display:block}.tie-choice p{margin:4px 0 6px;font-size:13px;color:var(--muted)}.tie-choice button{margin:6px 5px 0 0}
+.header-actions{display:flex;gap:8px;align-items:center}.sep-dot{color:var(--border)}
+.readiness-card{border:1px solid var(--border);background:#fff;border-radius:7px;padding:14px 18px;margin:0 0 14px;border-left:5px solid #94a3b8}
+.readiness-card.ready{border-left-color:#16a34a;background:#f7fcf9}
+.readiness-card.warn{border-left-color:#d97706;background:#fffdf7}
+.readiness-card.blocked{border-left-color:#dc2626;background:#fef7f7}
+.readiness-top{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap}
+.readiness-top strong{font-size:16px;margin-left:8px}.readiness-top p{margin:4px 0 0;font-size:13px;color:var(--muted)}
+.readiness-cta{display:flex;gap:8px;flex-wrap:wrap}
+.readiness-pill{display:inline-block;font-size:12px;font-weight:650;padding:2px 8px;border-radius:99px;background:#e2e8f0;color:#334155}
+.readiness-card.ready .readiness-pill{background:#dcfce7;color:#166534}
+.readiness-card.warn .readiness-pill{background:#fef3c7;color:#92400e}
+.readiness-card.blocked .readiness-pill{background:#fee2e2;color:#991b1b}
+.preflight-pills{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.pf-pill{font-size:12px;padding:3px 9px;border-radius:4px;border:1px solid #d5ded7;background:#fff;color:#334155}
+.pf-pill.ok{border-color:#bbf7d0;background:#f0fdf4;color:#166534}
+.pf-pill.warn{border-color:#fde68a;background:#fffbeb;color:#92400e}
+.pf-pill.error{border-color:#fecaca;background:#fef2f2;color:#991b1b}
+.quick-fixes{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}.quick-fixes:empty,.preflight-pills:empty{display:none}
+.quick-fixes button{font-size:13px;border-color:var(--accent);color:var(--accent);font-weight:600}
+.utility-drawers{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:0 0 16px}
+.compact-drawer{padding:0!important}.compact-drawer>summary{padding:10px 16px;font-weight:600;display:flex;justify-content:space-between;align-items:center}
+.compact-drawer>div{padding:0 16px 12px;font-size:13px}
+.commit-list{display:grid;gap:6px;max-height:170px;overflow:auto}
+.commit-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 8px;border:1px solid #e4e8e4;border-radius:5px;background:#fafbfa}
+.commit-row small{color:var(--muted);display:block}.commit-tag{font-size:11px;padding:1px 6px;border-radius:4px;background:#e2e8f0}
+.commit-tag.verified{background:#dcfce7;color:#166534}.commit-tag.crashed{background:#fee2e2;color:#991b1b}
+.semantic-card{border:1px solid #e4e8e4;border-radius:6px;padding:9px 12px;margin:6px 0;background:#fafbfa}
+.semantic-card.high{border-left:3px solid #dc2626}.semantic-card.medium{border-left:3px solid #d97706}.semantic-card.low{border-left:3px solid #16a34a}
+.semantic-card strong{display:block;font-size:13px}.semantic-card p{margin:3px 0 6px;font-size:12px;color:var(--muted)}
+.semantic-actions{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.semantic-actions button{font-size:12px;padding:3px 8px}
+.resolve-btn{border:1px solid #10b981!important;color:#6ee7b7!important;background:#06281e!important;margin:4px 0!important;border-radius:3px}
+.resolve-btn:hover{background:#0b3b2c!important;color:#fff!important}
+@media(max-width:800px){.utility-drawers{grid-template-columns:1fr}}
+</style>
+</head>
+<body><main class="planner-home">
+<header class="plan-header"><div><h1>模组声明式环境与组合规划器</h1><p>把确定性留给算法，把容错率留给文件系统，把一键开玩留给玩家。</p></div><div class="header-actions"><button id="graph-open" disabled>查看主干与冲突图谱</button><button id="workspace-options">工作台选项</button></div></header>
+<section class="imports" aria-label="配置隔离与模组来源">
+<label class="version">配置流派 <select id="portable-profile" aria-label="隔离配置流派"><option value="默认玩法">默认玩法</option><option value="原版画质增强">原版画质增强</option><option value="魔改爽玩">魔改爽玩</option></select></label>
+<button id="profile-new" title="新建独立配置流派">＋ 新建流派</button>
+<button id="profile-clone" title="克隆当前配置到新流派">克隆流派</button>
+<span class="sep-dot" aria-hidden="true">|</span>
+<label class="pick primary-pick">添加模组目录<input type="file" id="folder" webkitdirectory multiple></label>
+<label class="pick">读取 default.txt<input type="file" id="profile" accept=".txt"></label>
+<label class="version">游戏版本 <input id="version" value="41.78.16" aria-label="目标游戏版本"></label>
+<button id="lock-export" disabled>导出确定性锁文件</button>
+<label class="pick">导入锁文件<input type="file" id="lock-import" accept=".json"></label></section>
+<p id="source"></p>
+<section class="readiness-card idle" id="readiness-banner" aria-label="起飞前静态安检与一键开玩">
+<div class="readiness-top">
+  <div><span class="readiness-pill" id="readiness-badge">待载入</span><strong id="readiness-title">等待读取模组目录或导入社区锁文件</strong><p id="readiness-sub">系统将自动完成依赖补全、DAG 拓扑排序、覆盖权裁决与起飞前静态安检。</p></div>
+  <div class="readiness-cta">
+    <button id="hero-adopt-export" class="primary-pick" disabled>⚡ 一键采纳推荐方案</button>
+    <button id="portable-rollback" disabled title="秒级回退到上一次提交的稳定状态">⏪ 一键回退上次提交</button>
+  </div>
+</div>
+<div class="preflight-pills" id="preflight-pills"></div>
+<div class="quick-fixes" id="quick-fixes"></div>
+</section>
+<section class="env-panel" id="environment" hidden aria-label="隔离游戏环境"><fieldset id="env-controls"><legend>只读动态挂载 · 隔离游戏环境（本体零污染）</legend>
+<div class="env-bar"><label>隔离流派 <input id="env-name" list="env-names" value="默认玩法" maxlength="64"></label><datalist id="env-names"></datalist>
+<button id="env-scan">扫描本机环境</button><button id="env-start" class="primary-pick">⚡ 一键挂载开玩</button><button id="env-adopt">原子提交锁定</button><button id="env-play" disabled>启动已锁定环境</button>
+<button id="env-back" disabled>⏪ 秒级回退上次可玩</button><button id="env-fetch">自动拉取缺失前置</button></div><p id="env-state"></p><p id="env-message" role="status"></p>
+<details><summary>环境锁分享、验证检查点与自动二分排错</summary><div class="env-bar"><button id="env-refresh">刷新会话状态</button><button id="env-good" disabled>✓ 标记当前存档可玩（设为回退锚点）</button>
+<button id="env-share" disabled>导出社区验证锁文件</button><label class="pick">导入锁文件并自动同步<input type="file" id="env-import" accept=".json"></label></div>
+<p>崩溃自动二分排错（Auto-Bisect）：基于依赖图与崩溃日志线索对数级（O(log₂N)）定位元凶，使用独立沙盒绝不污染真实存档。</p><div class="env-bar"><button id="env-diagnose" disabled>开始自动二分排查</button><button id="env-trial" disabled>启动本轮排查沙盒</button><button id="env-pass" disabled>✓ 本轮未闪退</button><button id="env-fail" disabled>✕ 仍然闪退</button><button id="env-disable-culprit" hidden class="primary-pick">一键禁用定位到的元凶模组</button></div><p id="env-issue"></p></details>
+</fieldset></section>
+<div class="utility-drawers">
+<details class="panel compact-drawer" id="commit-drawer"><summary>原子状态提交记录与秒级回滚（Git-like Commits） <span id="commit-count">0 次提交</span></summary><div id="commit-list" class="commit-list"><p>每次采纳或切换模组组合都会生成原子快照，闪退时可一键秒级回退。</p></div></details>
+<details class="panel compact-drawer" id="crash-drawer"><summary>崩溃日志秒级定位与离线二分排错助手（CTD Quick Pinpoint）</summary>
+<div class="crash-box">
+  <div class="env-bar"><label class="pick">读取 console.txt / DebugLog<input type="file" id="log-file" accept=".txt,.log"></label><button id="portable-bisect-start" disabled>启动引导式二分排查</button><button id="portable-bisect-pass" hidden>✓ 未复现</button><button id="portable-bisect-fail" hidden>✕ 仍闪退</button><button id="portable-bisect-export" hidden>导出本轮测试 default.txt</button></div>
+  <div id="log-result"></div>
+  <div id="portable-bisect-status"></div>
+</div></details>
+</div>
+<div class="plan-columns"><section class="library panel" aria-labelledby="library-title">
+<header><h2 id="library-title">模组列表</h2><span id="library-count"></span></header>
+<div class="tools"><input type="search" id="search" aria-label="查找模组" placeholder="查找名称或 Mod ID"><label>显示 <select id="filter"><option value="all">全部模组</option><option value="in">入选</option><option value="out">未入选</option><option value="changed">与原配置有变化</option></select></label></div>
+<div class="list-scroll"><table><thead><tr><th>模组</th><th>保留偏好</th><th>规划结果</th></tr></thead><tbody id="mods"></tbody></table><div id="empty-list"><p>选择 Steam 的 108600 目录或本地 mods 目录，开始规划。</p><button id="demo">试用车辆互斥示例</button></div><p id="no-match" hidden>没有符合筛选条件的模组。</p></div>
+<details id="advanced"><summary>玩法要求与手动规则</summary><label>每行至少启用一个模组 ID，多个候选用逗号分隔<textarea id="groups" placeholder="VehiclePackA, VehiclePackB"></textarea></label><details><summary>添加手动规则</summary><div class="controls"><label>模组 ID<input id="left" list="ids"></label><label>关系<select id="ruleType"><option value="clashes">与之互斥</option><option value="requires">需要</option><option value="after">在其后加载</option></select></label><label>目标 ID<input id="right" list="ids"></label><button id="addRule">添加规则</button></div><div id="manual"></div></details><datalist id="ids"></datalist></details>
+</section>
+<section class="recommend panel" aria-labelledby="recommend-title"><header><h2 id="recommend-title">推荐组合</h2><button id="solve">重新计算</button></header>
+<p id="status" role="status"></p><div id="result"></div><footer><button class="primary-pick" id="export" disabled>导出 PZMM 配置</button></footer></section></div></main>
+<dialog id="settings" class="plan-dialog"><div class="dialog-head"><h2>工作台选项</h2><button data-close aria-label="关闭选项">×</button></div><div class="option-list"><button id="save">保存工作台</button><label class="pick">恢复工作台<input id="restore" type="file" accept=".json"></label><button id="small-demo">载入车辆示例</button><button id="atlas-demo">载入大型示例</button><button id="clear">清空工作台</button></div></dialog>
+<dialog id="relation" class="plan-dialog"><div class="dialog-head"><h2 id="focus">关系详情</h2><button data-close aria-label="关闭详情">×</button></div><div id="edges"></div></dialog>
+<dialog id="graph-view" aria-label="模组关系图"><header class="topbar flex items-center">
+  <div class="brand"><span class="mark" aria-hidden="true">⌁</span> PZ<span class="slash">/</span>MOD LAB</div>
+  <div class="crumb">WORKSPACE <span>/</span> GRAPH</div>
+  <div class="meters" aria-label="图谱统计">
+    <span title="当前库的全部模组"><small>TOTAL MODS</small><b id="m-total">0</b></span>
+    <span title="求解结果的加载顺序节点数"><small>ACTIVE SPINE</small><b id="m-active">—</b></span>
+    <span title="本次搜索实际找到的不同可行组合数，未枚举所有可能"><small>VALID COMBOS</small><b id="m-valid">—</b></span>
+    <button id="conflicts" title="查看有文件覆盖或声明互斥的模组对"><small>CONFLICTS</small><b id="m-conflict">0</b></button>
+  </div>
+</header>
+<div class="deck">
+<section class="stage relative overflow-hidden" aria-labelledby="graph-title">
+  <canvas id="graph" tabindex="0" aria-label="模组依赖与冲突图。方向键平移，加减键缩放，Home 复位。使用模组库列表也可以选择节点。"></canvas>
+  <div id="annotations" class="absolute inset-0 pointer-events-none" aria-hidden="true"></div>
+  <div class="stage-head pointer-events-none">
+    <div class="stage-caption"><span class="signal"></span> NEURAL VISUALIZER</div>
+    <h2 id="graph-title">依赖与冲突图谱</h2>
+    <div id="context"></div>
+  </div>
+  <nav class="stage-tools flex" aria-label="规划工具">
+    <button id="close-graph">返回规划</button>
+    
+    <button id="xray" aria-pressed="false"><span aria-hidden="true">⌖</span> 冲突透视</button>
+  </nav>
+  <div id="no-graph" hidden></div>
+  <div class="legend pointer-events-none"><span class="key spine"></span>加载脊线 <span class="key link"></span>依赖 / 顺序 <span class="key alert"></span>冲突 <span class="key dust"></span>休眠</div>
+  <div class="viewport-controls"><button id="zoom-out" aria-label="缩小">−</button><output id="zoom">100%</output><button id="zoom-in" aria-label="放大">+</button><button id="fit" title="复位视图" aria-label="复位视图">⌗</button></div>
+  <aside id="inspector" hidden aria-label="关系探针"><header><small>PROBE INSPECTOR</small><button id="close-probe" aria-label="关闭探针">×</button></header><div id="probe-content"></div></aside>
+</section>
+<footer class="telemetry">
+  <section><header><small>DEPENDENCY LOG</small></header><ol id="log" role="log" aria-label="解析记录"></ol></section>
+  <section><header><small>MOD MATRIX</small><span id="matrix-count"></span></header><canvas id="matrix" aria-label="模组状态点阵"></canvas></section>
+  <section><header><small>LOADOUT COVERAGE</small><span>入选 / 全库</span></header><div class="coverage"><div id="gauge"><i></i></div><div><b id="coverage-value">—</b><div id="coverage-note"></div></div></div></section>
+</footer>
+</div></dialog>
+<script type="module">// Local, read-only planning over the supplied catalog. No file or network operations.
+function arrange(rows, selected, options = {}) {
   const pending = new Map([...selected].map(id => [id, new Set()]));
   for (const r of rows) {
     if (!selected.has(r.id)) continue;
@@ -18,9 +175,29 @@ function arrange(rows, selected) {
   const next = new Map([...selected].map(id => [id, []]));
   for (const [id, deps] of pending) for (const dep of deps) next.get(dep).push(id);
   for (const r of rows) if (pending.get(r.id)?.size === 0) ready.push(r.id);
-  const rank = new Map(rows.map((r, i) => [r.id, i]));
+  const baseRank = new Map(rows.map((r, i) => [r.id, i]));
+  const by = new Map(rows.map(r => [r.id, r]));
+  const smart = !!options.smartOrder;
+  const choices = options.choices || new Map();
+  const tierOf = id => {
+    if (!smart) return 0;
+    const r = by.get(id);
+    const label = ((r?.id || '') + ' ' + (r?.name || '')).toLowerCase();
+    const dependedCount = (next.get(id) || []).length;
+    if (dependedCount >= 2 || /\b(core|lib|api|framework|library|modoptions|tsarslib)\b/.test(label)) return -20;
+    if (/(patch|fix|compat|translate|_cn|_chs|zh_cn|汉化|补丁|兼容|修正)/.test(label)) return 20;
+    const pref = choices.get(id) || 'auto';
+    if (pref === 'must') return 6;
+    if (pref === 'high') return 4;
+    if (pref === 'low') return -2;
+    return 0;
+  };
   while (ready.length) {
-    ready.sort((a, b) => rank.get(b) - rank.get(a));
+    ready.sort((a, b) => {
+      const td = tierOf(b) - tierOf(a);
+      if (td !== 0) return td;
+      return baseRank.get(b) - baseRank.get(a);
+    });
     const id = ready.pop();
     order.push(id);
     for (const child of next.get(id)) {
@@ -38,13 +215,48 @@ function arrange(rows, selected) {
   return {cycle:trail.slice(seen.get(id))};
 }
 
+function analyzeDependencies(rows, choices = new Map()) {
+  const by = new Map(rows.map(r => [r.id, r]));
+  const pick = id => choices.get(id) || 'auto';
+  const activeDesired = rows.filter(r => pick(r.id) !== 'off' && (r.on || ['must','high','medium','low'].includes(pick(r.id))));
+  const missingMap = new Map();
+  for (const root of activeDesired) {
+    const seen = new Set([root.id]);
+    const stack = [...root.requires];
+    while (stack.length) {
+      const dep = stack.pop();
+      if (seen.has(dep)) continue;
+      seen.add(dep);
+      const target = by.get(dep);
+      if (!target || target.missing || pick(dep) === 'off' || target.problem) {
+        if (!missingMap.has(dep)) {
+          missingMap.set(dep, {
+            id: dep,
+            installed: !!target && !target.missing,
+            disabled: pick(dep) === 'off',
+            problem: !target || target.missing ? '未安装前置框架' : pick(dep) === 'off' ? '前置被手动禁用' : target.problem,
+            neededBy: []
+          });
+        }
+        const entry = missingMap.get(dep);
+        if (!entry.neededBy.includes(root.id)) entry.neededBy.push(root.id);
+      } else {
+        stack.push(...target.requires);
+      }
+    }
+  }
+  return [...missingMap.values()];
+}
+
 function plan(rows, choices = new Map(), groups = [], limit = 6000) {
   const by = new Map(rows.map(r => [r.id,r]));
   const pick = id => choices.get(id) || 'auto';
   const priorities = ['high','medium','low'];
   const wanted = rows.filter(r => r.on || priorities.includes(pick(r.id)) || pick(r.id)==='must');
   const locked = [...choices].filter(([, level]) => level === 'must').map(([id]) => id);
-  let best, visits=0, cutoff=false, firstError='';
+  let best, alternative, visits=0, cutoff=false, firstError='';
+  let firstBlocker = null;
+  const observed=new Set();
   const end=performance.now()+900;
   function compare(a,b) {
     for(let i=0;i<a.length;i++) if(a[i]!==b[i]) return a[i]-b[i];
@@ -64,7 +276,14 @@ function plan(rows, choices = new Map(), groups = [], limit = 6000) {
         if(dep){excluded.set(r.id,'需要 '+dep+'（'+(excluded.get(dep)||'未安装')+'）');changed=true;}
       }
     }
-    for(const id of required) if(excluded.has(id)||!by.has(id)){firstError ||= id+'：'+(excluded.get(id)||'未安装');return;}
+    for(const id of required) if(excluded.has(id)||!by.has(id)){
+      const msg = id+'：'+(excluded.get(id)||'未安装');
+      if (!firstError) {
+        firstError = msg;
+        firstBlocker = { kind: 'unavailable', ids: [id], reason: msg };
+      }
+      return;
+    }
     const selected=new Set();
     const queue=[...wanted.filter(r=>!excluded.has(r.id)).map(r=>r.id),...extra];
     for(let i=0;i<queue.length;i++){
@@ -73,39 +292,94 @@ function plan(rows, choices = new Map(), groups = [], limit = 6000) {
     }
     const score=[...priorities.map(p=>[...selected].filter(id=>pick(id)===p).length),
       [...selected].filter(id=>by.get(id).on).length, -[...selected].filter(id=>!by.get(id).on).length];
-    // Upper bound for descendants: optional removals can reduce additions to zero.
-    // Alternative providers may add a previously absent dependency, but all eligible
-    // priority and active candidates already appear in selected.
     if(best && compare([...score.slice(0,4),0],best.score)<0)return;
     const group=groups.find(g=>!g.some(id=>selected.has(id)));
     if(group){
       const options=group.filter(id=>by.has(id)&&!excluded.has(id));
-      if(!options.length)firstError ||= '替代组没有可用候选：'+group.join(' / ');
+      if(!options.length && !firstError) {
+        firstError = '替代组没有可用候选：'+group.join(' / ');
+        firstBlocker = { kind: 'group', ids: [...group], reason: firstError };
+      }
       for(const id of options){if(cutoff)break;visit(blocked,[...extra,id]);}
       return;
     }
-    let issue, reason;
+    let issue, reason, issueKind = 'clashes';
     for(const id of selected){
       const other=by.get(id).clashes.find(x=>selected.has(x));
       if(other){issue=[id,other];reason=id+' 与 '+other+' 声明互斥';break;}
     }
     let order;
-    if(!issue){const result=arrange(rows,selected);issue=result.cycle;order=result.order;
-      if(issue)reason='加载顺序成环：'+issue.join(' ↔ ');}
+    if(!issue){
+      const result=arrange(rows,selected);
+      issue=result.cycle;order=result.order;
+      if(issue){issueKind='cycle';reason='加载顺序成环：'+issue.join(' ↔ ');}
+    }
     if(issue){
       const removable=[...new Set(issue)].filter(id=>!required.has(id));
-      if(!removable.length){firstError ||= reason;return;}
+      if(!removable.length){
+        if(!firstError){
+          firstError = reason;
+          firstBlocker = { kind: issueKind, ids: [...new Set(issue)], reason };
+        }
+        return;
+      }
       const value=id=>({'high':3,'medium':2,'low':1}[pick(id)]||0)*2+Number(by.get(id).on);
       for(const id of removable.sort((a,b)=>value(a)-value(b))){
         if(cutoff)break;
         visit(new Set([...blocked,id]),extra);
       }
-      firstError ||= reason;return;
+      if(!firstError){
+        firstError = reason;
+        firstBlocker = { kind: issueKind, ids: [...new Set(issue)], reason };
+      }
+      return;
     }
-    if(!best||compare(score,best.score)>0)best={order,score};
+    observed.add(JSON.stringify([...selected].sort()));
+    if(!best||compare(score,best.score)>0){best={order,score};alternative=undefined;}
+    else if(!alternative&&compare(score,best.score)===0&&best.order.some(id=>!selected.has(id)))alternative=order;
   }
   visit(new Set(),[]);
-  return {best,cutoff,visits,reason:best?'':firstError||'没有满足全部条件的组合'};
+  const missingDeps = analyzeDependencies(rows, choices);
+  let autoDeps = [], tieInfo = null, previewOrder = null;
+  if (best) {
+    autoDeps = best.order.filter(id => {
+      const r = by.get(id);
+      return r && !r.on && !['must','high','medium','low'].includes(pick(id));
+    });
+    if (alternative) {
+      const setA = new Set(best.order), setB = new Set(alternative);
+      const onlyA = best.order.filter(id => !setB.has(id));
+      const onlyB = alternative.filter(id => !setA.has(id));
+      let why = '存在互斥或顺序冲突且保留优先级相同';
+      for (const a of onlyA) for (const b of onlyB) {
+        if (by.get(a)?.clashes.includes(b) || by.get(b)?.clashes.includes(a)) {
+          why = (by.get(a)?.name || a) + ' 与 ' + (by.get(b)?.name || b) + ' 声明功能互斥，且优先级相同';
+        }
+      }
+      tieInfo = { onlyA, onlyB, reason: why };
+    }
+  } else if (rows.length) {
+    // Build a relaxed preview spine (demoting 'must' to 'high') so visualizer can show spine + red blockers!
+    const relaxed = new Map(choices);
+    for (const [k, v] of relaxed) if (v === 'must') relaxed.set(k, 'high');
+    if ([...relaxed.values()].some((v, idx) => v !== [...choices.values()][idx])) {
+      const fallback = plan(rows, relaxed, [], Math.min(800, Math.max(100, limit)));
+      if (fallback.best) previewOrder = fallback.best.order;
+    }
+  }
+  return {
+    best,
+    alternative,
+    tieInfo,
+    autoDeps,
+    missingDeps,
+    blocker: best ? null : firstBlocker,
+    previewOrder,
+    cutoff,
+    visits,
+    feasibleCount: observed.size,
+    reason: best ? '' : firstError || '没有满足全部条件的组合'
+  };
 }
 
 const splitIds = value => (value || '').split(/[,;]/).map(s=>s.trim().replace(/^\\+/, '')).filter(Boolean);
@@ -144,7 +418,8 @@ function makeRows(infos, active, version) {
     if(min&&compare(version,min)<0)problem='需要游戏 '+min+' 或更高版本';
     if(max&&compare(version.split('.').slice(0,max.split('.').length).join('.'),max)>0)problem='超出游戏版本上限 '+max;
     const related = (...keys) => [...new Set(keys.flatMap(key => splitIds(f.get(key))))];
-    const row={id:v.id,name:f.get('name')||v.id,requires:splitIds(f.get('require')),clashes:related('incompatible','incompatiblemods'),after:related('loadmodafter','loadafter'),before:related('loadmodbefore','loadbefore'),source:v.path,problem,on:active.includes(v.id)};
+    const modVersion = f.get('modversion') || '';
+    const row={id:v.id,name:f.get('name')||v.id,modVersion,requires:splitIds(f.get('require')),clashes:related('incompatible','incompatiblemods'),after:related('loadmodafter','loadafter'),before:related('loadmodbefore','loadbefore'),source:v.path,problem,on:active.includes(v.id)};
     if(result.has(v.id)){row.problem='同一 ID 有多份安装，需要确认实际来源';row.source=result.get(v.id).source+' / '+row.source;}
     result.set(v.id,row);
   }
@@ -160,9 +435,51 @@ function applyActive(rows,active) {
   return [...order,...[...by.keys()].filter(id=>!order.has(id))].map(id=>by.get(id));
 }
 
-/** Index relative media paths only. An overlap is evidence of a possible override. */
+/** Index relative media paths and project raw file collisions into plain-language gameplay impacts. */
+function classifyMediaDomain(key) {
+  const k = key.toLowerCase();
+  if (/\/(?:anims_x|anims|animsets)\/|skeleton/.test(k)) {
+    return { id: 'skeleton', label: '角色骨骼与动作动画', risk: 'medium', hint: '建议动作包排在模型包之后以保证骨骼动画正常' };
+  }
+  if (/\/(?:models_x|models)\/.*(?:skinned|weapons|clothing)|\/clothing\//.test(k)) {
+    return { id: 'character', label: '人物体型与服饰模型', risk: 'low', hint: '后加载的外观模组生效' };
+  }
+  if (/\/maps\/[^/]+\/world_\d+_\d+\.lot(?:pack|header)/.test(k)) {
+    return { id: 'map_lots', label: '地图世界区块建筑', risk: 'high', hint: '修改了同一世界坐标区块，后加载地图会覆盖重叠建筑' };
+  }
+  if (/\/maps\//.test(k)) {
+    return { id: 'map_meta', label: '地图出生点与区域配置', risk: 'medium', hint: '建议兼容补丁排在主地图之后' };
+  }
+  if (/\/lua\/shared\/translate\//.test(k)) {
+    return { id: 'translate', label: '文本汉化与语言包', risk: 'low', hint: '建议汉化补丁排在原模组之后使中文优先生效' };
+  }
+  if (/vehicles|\/scripts\/.*vehicle/.test(k)) {
+    return { id: 'vehicles', label: '载具底盘与驾驶改装', risk: 'medium', hint: '同名载具参数以后加载模组为准' };
+  }
+  if (/weapons|firearm|ammo|bullets/.test(k)) {
+    return { id: 'weapons', label: '武器枪械与弹药数值', risk: 'medium', hint: '武器伤害与配件定义以后加载模组为准' };
+  }
+  if (/\/scripts\//.test(k)) {
+    return { id: 'recipes', label: '合成配方与物品属性', risk: 'medium', hint: '同名配方或物品定义由后加载模组接管' };
+  }
+  if (/\/lua\/client\/isui\/|\/ui\//.test(k)) {
+    return { id: 'ui', label: '界面面板与交互菜单', risk: 'medium', hint: '同时修改同一 UI 组件，建议偏好的界面增强排在后面' };
+  }
+  if (/\/lua\//.test(k)) {
+    return { id: 'lua', label: '核心玩法脚本逻辑', risk: 'medium', hint: '同时重写同名脚本，后加载模组覆盖前者的修改' };
+  }
+  if (/\/textures\//.test(k)) {
+    return { id: 'textures', label: '高清材质贴图', risk: 'low', hint: '纯视觉贴图覆盖，后加载画质包优先生效' };
+  }
+  if (/\/(?:sound|music|radio)\//.test(k)) {
+    return { id: 'audio', label: '环境与动作音效', risk: 'low', hint: '纯音频替换，后加载音效包优先生效' };
+  }
+  return { id: 'assets', label: '通用游戏资源', risk: 'low', hint: '同名文件由后加载模组覆盖生效' };
+}
+
 function mediaIndex(rows, paths) {
-  const owners=new Map(), byMod=new Map(), roots=new Map();
+  const owners=new Map(), byMod=new Map(), roots=new Map(), originals=new Map();
+  const mapsByMod=new Map(), lotsByMod=new Map(), jarsByMod=new Map();
   for(const r of rows){
     if(r.problem||r.missing)continue;
     const dir=r.source.replace(/\/[^/]+$/,'');
@@ -170,16 +487,37 @@ function mediaIndex(rows, paths) {
     if(/\/(?:42(?:\.\d+)*|common)$/i.test(dir))roots.set(dir.replace(/\/[^/]+$/,'/common'),r.id);
   }
   for(const path of paths){
-    const match=/^(.*)\/(media\/.+)$/i.exec(path);
-    if(!match)continue;
+    const norm=path.replaceAll('\\','/');
+    const match=/^(.*)\/(media\/.+)$/i.exec(norm);
+    if(!match){
+      const jarMatch=/^(.*)\/([^/]+\.(?:jar|class))$/i.exec(norm);
+      if(jarMatch){
+        const jid=roots.get(jarMatch[1]);
+        if(jid){if(!jarsByMod.has(jid))jarsByMod.set(jid,[]);jarsByMod.get(jid).push(jarMatch[2]);}
+      }
+      continue;
+    }
     const id=roots.get(match[1]);if(!id)continue;
-    const key=match[2].toLowerCase();
+    const rel=match[2];
+    const key=rel.toLowerCase();
     if(!owners.has(key))owners.set(key,new Set());
     owners.get(key).add(id);
+    if(!originals.has(id))originals.set(id,new Map());
+    originals.get(id).set(key,path);
     if(!byMod.has(id))byMod.set(id,new Set());
     byMod.get(id).add(key);
+    const mapMatch=/^media\/maps\/([^/]+)\//i.exec(rel);
+    if(mapMatch){
+      if(!mapsByMod.has(id))mapsByMod.set(id,new Set());
+      mapsByMod.get(id).add(mapMatch[1]);
+      const lotMatch=/world_(\d+_\d+)\.lotpack$/i.exec(rel);
+      if(lotMatch){
+        if(!lotsByMod.has(id))lotsByMod.set(id,new Set());
+        lotsByMod.get(id).add(lotMatch[1]);
+      }
+    }
   }
-  return id=>{
+  const lookup=id=>{
     const matches=new Map();
     for(const key of byMod.get(id)||[])for(const other of owners.get(key)){
       if(other===id)continue;
@@ -188,7 +526,1085 @@ function mediaIndex(rows, paths) {
     }
     return matches;
   };
+  lookup.original=(id,key)=>originals.get(id)?.get(key);
+  lookup.maps=id=>[...(mapsByMod.get(id)||[])];
+  lookup.lots=id=>[...(lotsByMod.get(id)||[])];
+  lookup.jars=id=>jarsByMod.get(id)||[];
+  return lookup;
 }
+
+function summarizeSemanticOverlaps(order, rows, overlaps, choices = new Map()) {
+  if (!order?.length) return [];
+  const by = new Map(rows.map(r => [r.id, r]));
+  const rank = new Map(order.map((id, i) => [id, i]));
+  const prefScore = id => ({ must: 4, high: 3, medium: 2, low: 1 }[choices.get(id)] || 0);
+  const isPatchLike = r => /(patch|fix|compat|translate|_cn|_chs|zh_cn|汉化|补丁|兼容|修正)/i.test((r?.id || '') + ' ' + (r?.name || ''));
+  const isAnimLike = r => /(anim|motion|dance|pose|动作|姿态)/i.test((r?.id || '') + ' ' + (r?.name || ''));
+  const canLoadAfter = (firstId, secondId) => {
+    // Check if swapping (making firstId load AFTER secondId) violates hard DAG rules between them
+    const first = by.get(firstId), second = by.get(secondId);
+    if (!first || !second) return false;
+    if (second.requires.includes(firstId) || second.after.includes(firstId) || first.before.includes(secondId)) return false;
+    return true;
+  };
+  const items = [];
+  for (let i = 0; i < order.length; i++) {
+    const earlier = order[i];
+    for (const [later, files] of overlaps(earlier)) {
+      const j = rank.get(later);
+      if (j === undefined || j <= i || !files.length) continue;
+      const modA = by.get(earlier), modB = by.get(later);
+      const domainMap = new Map();
+      for (const f of files) {
+        const d = classifyMediaDomain(f);
+        if (!domainMap.has(d.id)) domainMap.set(d.id, { ...d, count: 0 });
+        domainMap.get(d.id).count++;
+      }
+      const domains = [...domainMap.values()].sort((a, b) => b.count - a.count);
+      const primary = domains[0];
+      const domainText = domains.slice(0, 2).map(d => d.label).join('、');
+      const highRisk = domains.some(d => d.risk === 'high');
+      // Determine recommended override winner
+      let recommended = later, reason = '当前覆盖顺序合理';
+      if (primary.id === 'translate' && isPatchLike(modA) && !isPatchLike(modB)) {
+        recommended = earlier;
+        reason = '汉化/补丁包目前排在原模组之前，会被原模组文本覆盖回原文';
+      } else if (primary.id === 'skeleton' && isAnimLike(modA) && !isAnimLike(modB)) {
+        recommended = earlier;
+        reason = '动作包同时修改了角色骨骼，建议保留动作包的覆盖权以防动作错位';
+      } else if (isPatchLike(modA) && !isPatchLike(modB)) {
+        recommended = earlier;
+        reason = '补丁/兼容模组建议排在主模组之后以保留覆盖权';
+      } else if (prefScore(earlier) > prefScore(later) && !isPatchLike(modB)) {
+        recommended = earlier;
+        reason = '高优先级模组当前排在前面，同名修改会被后方低优先级模组覆盖';
+      }
+      const canSwap = recommended === earlier && canLoadAfter(earlier, later);
+      const winnerName = modB?.name || later;
+      const loserName = modA?.name || earlier;
+      const recName = by.get(recommended)?.name || recommended;
+      const headline = `「${loserName}」与「${winnerName}」同时修改了${domainText}`;
+      const advice = canSwap
+        ? `${reason}，建议保留「${recName}」的覆盖权`
+        : `当前由后加载的「${winnerName}」保留覆盖权（${primary.hint}）`;
+      items.push({
+        earlier,
+        later,
+        winner: later,
+        loser: earlier,
+        recommended,
+        canSwap,
+        highRisk,
+        risk: highRisk ? 'high' : canSwap ? 'medium' : primary.risk,
+        domain: domainText,
+        headline,
+        advice,
+        count: files.length,
+        files
+      });
+    }
+  }
+  const weight = { high: 3, medium: 2, low: 1 };
+  return items.sort((a, b) => (Number(b.canSwap) - Number(a.canSwap)) || ((weight[b.risk] || 0) - (weight[a.risk] || 0)) || (b.count - a.count));
+}
+
+/** Pre-flight static inspection, crash log pinpointer, and portable DAG auto-bisect assistant. */
+function computeSyncedMaps(order, existingMaps, overlaps) {
+  const discovered = [];
+  for (const id of order || []) {
+    for (const m of overlaps.maps?.(id) || []) {
+      if (m && m !== 'Muldraugh, KY' && !discovered.includes(m)) discovered.push(m);
+    }
+  }
+  if (!discovered.length) return [...(existingMaps || [])];
+  const rest = (existingMaps || []).filter(m => m !== 'Muldraugh, KY' && !discovered.includes(m));
+  return [...discovered, ...rest, 'Muldraugh, KY'];
+}
+
+function runPreflightCheck({ rows, solution, lastSolve, state, overlaps }) {
+  const choices = new Map(state.choices || []);
+  const by = new Map(rows.map(r => [r.id, r]));
+  const checks = [];
+  const quickFixes = [];
+
+  if (!rows.length) {
+    return {
+      level: 'idle',
+      title: '等待导入模组库或选择预设配置',
+      subtitle: '导入模组目录、环境锁文件或点击下方示例，算法将在毫秒内给出零报错加载方案。',
+      checks: [],
+      quickFixes: [],
+      overrides: [],
+      syncedMaps: state.maps || []
+    };
+  }
+
+  // 1. Version & Package Readiness Check
+  const brokenMust = rows.filter(r => choices.get(r.id) === 'must' && (r.problem || r.missing));
+  const versionSkipped = rows.filter(r => r.on && choices.get(r.id) !== 'off' && r.problem && !r.missing);
+  if (brokenMust.length) {
+    checks.push({
+      id: 'version',
+      ok: false,
+      severity: 'error',
+      label: '版本与文件匹配',
+      detail: `必选模组无法在游戏 ${state.version} 下加载：${brokenMust.map(r => `${r.name}（${r.problem}）`).join('、')}`
+    });
+    quickFixes.push({
+      id: 'drop_broken_must',
+      label: `移出不可用的必选项（${brokenMust.map(r => r.name).join('、')}）`,
+      kind: 'unblock_must',
+      ids: brokenMust.map(r => r.id)
+    });
+  } else if (versionSkipped.length) {
+    checks.push({
+      id: 'version',
+      ok: true,
+      severity: 'warn',
+      label: '版本与文件匹配',
+      detail: `已自动拦截 ${versionSkipped.length} 个与 Build ${state.version} 不兼容的旧模组（${versionSkipped.slice(0, 3).map(r => r.name).join('、')}）`
+    });
+  } else {
+    checks.push({
+      id: 'version',
+      ok: true,
+      severity: 'ok',
+      label: '版本与文件匹配',
+      detail: `全部入选模组均兼容目标版本 ${state.version}`
+    });
+  }
+
+  // 2. Dependency Completeness Check
+  const missingDeps = lastSolve?.missingDeps || [];
+  const autoDeps = lastSolve?.autoDeps || [];
+  if (missingDeps.length) {
+    const uninstalled = missingDeps.filter(d => !d.installed);
+    const disabledDeps = missingDeps.filter(d => d.disabled);
+    checks.push({
+      id: 'deps',
+      ok: !brokenMust.length && !!solution?.length,
+      severity: uninstalled.length || disabledDeps.length ? 'warn' : 'ok',
+      label: '前置依赖链校验',
+      detail: `检测到 ${missingDeps.length} 项缺失/未启用前置（${missingDeps.slice(0, 3).map(d => d.id).join('、')}），影响 ${[...new Set(missingDeps.flatMap(d => d.neededBy))].length} 个模组`
+    });
+    if (disabledDeps.length) {
+      quickFixes.push({
+        id: 'enable_disabled_deps',
+        label: `一键恢复被禁用的前置框架（${disabledDeps.map(d => d.id).join('、')}）`,
+        kind: 'enable_deps',
+        ids: disabledDeps.map(d => d.id)
+      });
+    }
+    if (uninstalled.length) {
+      quickFixes.push({
+        id: 'fetch_missing_deps',
+        label: `自动拉取缺失前置框架（${uninstalled.slice(0, 3).map(d => d.id).join('、')}）`,
+        kind: 'fetch_deps',
+        ids: uninstalled.map(d => d.id)
+      });
+    }
+  } else {
+    checks.push({
+      id: 'deps',
+      ok: true,
+      severity: 'ok',
+      label: '前置依赖链校验',
+      detail: autoDeps.length ? `前置完整，已自动补全并排前 ${autoDeps.length} 个依赖框架` : '所有前置依赖均已就绪并排在子模组之前'
+    });
+  }
+
+  // 3. Hard Clashes, Cycles & Tie Check
+  if (!solution || !lastSolve?.best) {
+    const blocker = lastSolve?.blocker;
+    checks.push({
+      id: 'constraints',
+      ok: false,
+      severity: 'error',
+      label: '互斥与拓扑死锁拦截',
+      detail: lastSolve?.reason || '存在无法同时满足的必选冲突或循环依赖'
+    });
+    if (blocker?.ids?.length && !brokenMust.length) {
+      for (const bid of blocker.ids) {
+        const bname = by.get(bid)?.name || bid;
+        quickFixes.push({
+          id: 'disable_blocker_' + bid,
+          label: `点掉阻断项「${bname}」恢复绿灯链路`,
+          kind: 'disable_mod',
+          ids: [bid]
+        });
+      }
+    }
+  } else if (lastSolve?.tieInfo) {
+    checks.push({
+      id: 'constraints',
+      ok: true,
+      severity: 'warn',
+      label: '同级功能互斥待裁决',
+      detail: lastSolve.tieInfo.reason
+    });
+  } else {
+    const autoDroppedClash = rows.filter(r => r.on && !solution.includes(r.id) && choices.get(r.id) !== 'off' && !r.problem && !r.missing);
+    checks.push({
+      id: 'constraints',
+      ok: true,
+      severity: 'ok',
+      label: '互斥与拓扑排序',
+      detail: autoDroppedClash.length
+        ? `零循环无死锁，已按优先级自动化解 ${autoDroppedClash.length} 处冲突`
+        : `DAG 拓扑排序通过（${solution.length} 个模组零声明冲突）`
+    });
+  }
+
+  // 4. Maps & Chunk Collision Check
+  const syncedMaps = computeSyncedMaps(solution || [], state.maps || [], overlaps);
+  const currentMaps = state.maps || [];
+  const mapsUnsynced = solution?.length && syncedMaps.some(m => !currentMaps.includes(m));
+  const lotCollisions = [];
+  if (solution?.length) {
+    const coordOwners = new Map();
+    for (const id of solution) {
+      for (const coord of overlaps.lots?.(id) || []) {
+        if (!coordOwners.has(coord)) coordOwners.set(coord, []);
+        coordOwners.get(coord).push(id);
+      }
+    }
+    const pairCounts = new Map();
+    for (const owners of coordOwners.values()) {
+      if (owners.length > 1) {
+        const k = owners[0] + '::' + owners[owners.length - 1];
+        pairCounts.set(k, (pairCounts.get(k) || 0) + 1);
+      }
+    }
+    for (const [k, cnt] of pairCounts) {
+      const [a, b] = k.split('::');
+      lotCollisions.push(`${by.get(a)?.name || a} 与 ${by.get(b)?.name || b} 重叠 ${cnt} 个世界区块`);
+    }
+  }
+  if (mapsUnsynced) {
+    checks.push({
+      id: 'maps',
+      ok: true,
+      severity: 'warn',
+      label: '地图清单与区块安检',
+      detail: `检测到新启用地图模组尚未写入 maps 顺序（共 ${syncedMaps.length} 张地图）`
+    });
+    quickFixes.push({
+      id: 'sync_maps',
+      label: '一键同步地图加载清单（保留原版兜底）',
+      kind: 'sync_maps',
+      maps: syncedMaps
+    });
+  } else if (lotCollisions.length) {
+    checks.push({
+      id: 'maps',
+      ok: true,
+      severity: 'warn',
+      label: '地图清单与区块安检',
+      detail: lotCollisions[0]
+    });
+  } else {
+    checks.push({
+      id: 'maps',
+      ok: true,
+      severity: 'ok',
+      label: '地图清单与区块安检',
+      detail: syncedMaps.length ? `已就绪 ${syncedMaps.length} 张地图区域，未发现致命区块冲突` : '未涉及额外地图覆盖'
+    });
+  }
+
+  // 5. Semantic Overrides & Java Bytecode Hazards
+  const overrides = summarizeSemanticOverlaps(solution || [], rows, overlaps, choices);
+  const swappable = overrides.filter(o => o.canSwap);
+  const javaMods = (solution || []).filter(id => (overlaps.jars?.(id) || []).length > 0);
+  if (swappable.length) {
+    checks.push({
+      id: 'overrides',
+      ok: true,
+      severity: 'warn',
+      label: '覆盖语义与高危特征',
+      detail: `${swappable.length} 组同路径覆盖建议微调先后顺序（如让汉化/补丁排在后面生效）`
+    });
+    quickFixes.push({
+      id: 'adopt_override_order',
+      label: `一键采纳 ${swappable.length} 处推荐覆盖顺序`,
+      kind: 'swap_overrides',
+      swaps: swappable
+    });
+  } else if (javaMods.length) {
+    checks.push({
+      id: 'overrides',
+      ok: true,
+      severity: 'warn',
+      label: '覆盖语义与高危特征',
+      detail: `${javaMods.map(id => by.get(id)?.name || id).join('、')} 含 Java 字节码文件，请确认其前置加载器已就绪`
+    });
+  } else {
+    checks.push({
+      id: 'overrides',
+      ok: true,
+      severity: 'ok',
+      label: '覆盖语义与高危特征',
+      detail: overrides.length ? `${overrides.length} 处资源覆盖均已按合理优先级排列` : '无同名文件覆盖冲突'
+    });
+  }
+
+  const hasError = checks.some(c => !c.ok);
+  const hasWarn = !hasError && (missingDeps.length > 0 || !!lastSolve?.tieInfo || swappable.length > 0 || mapsUnsynced);
+  const level = hasError ? 'blocked' : hasWarn ? 'warn' : 'ready';
+  const title = level === 'ready'
+    ? `可稳定启动 · 已锁定最优加载链路（${solution.length} 个模组）`
+    : level === 'warn'
+    ? `可启动（有 ${quickFixes.length || 1} 项推荐优化可一键采纳）`
+    : `存在启动阻断项 · 请点击下方一键修复`;
+  const subtitle = level === 'ready'
+    ? (autoDeps.length ? `算法已自动补全 ${autoDeps.length} 个前置框架并完成拓扑排序，零已知阻断冲突。` : '所有依赖、版本与覆盖顺序均已通过静态安检，可直接开玩。')
+    : level === 'warn'
+    ? (lastSolve?.tieInfo ? lastSolve.tieInfo.reason : checks.find(c => c.severity === 'warn')?.detail || '')
+    : (lastSolve?.reason || checks.find(c => !c.ok)?.detail || '');
+
+  return { level, title, subtitle, checks, quickFixes, overrides, syncedMaps };
+}
+
+function analyzeCrashLogText(text, rows, activeOrder = []) {
+  const fatalWords = ['Exception', 'Error found in', 'OutOfMemoryError', 'attempted index', 'tried to call nil', 'non-table', 'StackOverflow', 'failed to load file'];
+  const idMap = new Map();
+  const nameMap = new Map();
+  const folderMap = new Map();
+  for (const r of rows) {
+    idMap.set(r.id.toLowerCase(), r.id);
+    if (r.name) nameMap.set(r.name.trim().toLowerCase(), r.id);
+    const parts = (r.source || '').replaceAll('\\', '/').split('/');
+    const modsIdx = parts.lastIndexOf('mods');
+    if (modsIdx >= 0 && parts[modsIdx + 1]) folderMap.set(parts[modsIdx + 1].toLowerCase(), r.id);
+  }
+  const resolve = raw => {
+    const clean = (raw || '').trim().replace(/^["']|["']$/g, '');
+    if (!clean || clean.toLowerCase() === 'vanilla') return null;
+    const low = clean.toLowerCase();
+    if (idMap.has(low)) return idMap.get(low);
+    if (nameMap.has(low)) return nameMap.get(low);
+    if (folderMap.has(low)) return folderMap.get(low);
+    const pkg = /^pkg-(\d{4})$/i.exec(low);
+    if (pkg && activeOrder[Number(pkg[1])]) return activeOrder[Number(pkg[1])];
+    return null;
+  };
+  const extractLine = line => {
+    const hits = [];
+    const push = v => { const m = resolve(v); if (m && !hits.includes(m)) hits.push(m); };
+    const modSplit = line.split('| MOD:');
+    if (modSplit.length > 1) push(modSplit[1]);
+    for (const m of line.matchAll(/Lua\(([^)]+)\)/g)) push(m[1]);
+    const norm = line.replaceAll('\\', '/');
+    for (const m of norm.matchAll(/\/mods\/(pkg-\d{4})(?:\/|\b)/gi)) push(m[1]);
+    for (const m of norm.matchAll(/\/(?:108600\/\d+\/mods|zomboid\/mods)\/([^/:"'\s)]+)/gi)) push(m[1]);
+    for (const r of rows) {
+      if (r.id.length >= 3 && line.toLowerCase().includes(r.id.toLowerCase())) push(r.id);
+    }
+    return hits;
+  };
+
+  const lines = (text || '').split(/\r?\n/);
+  const counts = new Map();
+  let firstError = null, inTrace = false, fatal = false;
+  for (let i = 0; i < lines.length; i++) {
+    const raw = lines[i].replace(/^\[[0-9:\-.\s]{5,30}\]\s*/, '');
+    if (raw.includes('STACK TRACE')) {
+      inTrace = true;
+      fatal = true;
+      const snippet = lines.slice(Math.max(0, i - 1), Math.min(lines.length, i + 10));
+      const ids = [];
+      for (const s of snippet) {
+        for (const h of extractLine(s)) {
+          if (!ids.includes(h)) ids.push(h);
+          counts.set(h, (counts.get(h) || 0) + 3);
+        }
+      }
+      if (!firstError) firstError = { line: i + 1, text: snippet.join('\n').slice(0, 500), ids };
+      continue;
+    }
+    const head = raw.includes(':') ? raw.split(':', 1)[0].trim() : '';
+    if (['LOG', 'WARN', 'DEBUG', 'INFO'].includes(head)) inTrace = false;
+    const isErr = head === 'ERROR' || fatalWords.some(w => raw.includes(w));
+    if (inTrace && raw.includes('function:')) {
+      for (const h of extractLine(raw)) counts.set(h, (counts.get(h) || 0) + 2);
+    } else if (isErr) {
+      if (fatalWords.some(w => raw.includes(w))) fatal = true;
+      const hits = extractLine(raw);
+      for (const h of hits) counts.set(h, (counts.get(h) || 0) + 2);
+      if (!firstError && (hits.length || fatal)) {
+        firstError = { line: i + 1, text: lines.slice(i, Math.min(lines.length, i + 5)).join('\n').slice(0, 500), ids: hits };
+      }
+    }
+  }
+  const ranked = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([id]) => id);
+  const lead = firstError?.ids || [];
+  const suspects = [...lead, ...ranked.filter(id => !lead.includes(id))].slice(0, 8);
+  return { suspects, firstError, fatal, totalLines: lines.length };
+}
+
+function createPortableBisect(order, rows, leadSuspects = []) {
+  const by = new Map(rows.map(r => [r.id, r]));
+  const closure = subset => {
+    const inc = new Set(subset);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const id of [...inc]) {
+        for (const req of by.get(id)?.requires || []) {
+          if (order.includes(req) && !inc.has(req)) { inc.add(req); changed = true; }
+        }
+      }
+    }
+    return order.filter(id => inc.has(id));
+  };
+  const dependents = targets => {
+    const drop = new Set(targets);
+    let changed = true;
+    while (changed) {
+      changed = false;
+      for (const id of order) {
+        if (!drop.has(id) && (by.get(id)?.requires || []).some(r => drop.has(r))) {
+          drop.add(id); changed = true;
+        }
+      }
+    }
+    return drop;
+  };
+  const state = {
+    order: [...order],
+    candidates: [...order],
+    keep: [],
+    lead: leadSuspects.filter(id => order.includes(id)),
+    leadChecked: false,
+    phase: 'init',
+    split: 0,
+    step: 1,
+    culprits: [],
+    next: null
+  };
+  function advance() {
+    if (state.candidates.length <= 1) {
+      state.culprits = [...state.candidates];
+      state.next = null;
+      return state;
+    }
+    if (state.lead.length && !state.leadChecked) {
+      state.leadChecked = true;
+      const drop = dependents([state.lead[0]]);
+      const trial = order.filter(id => !drop.has(id));
+      if (trial.length > 0 && trial.length < order.length) {
+        state.phase = 'suspect_check';
+        state.checking = [...drop];
+        state.next = trial;
+        return state;
+      }
+    }
+    const mid = Math.max(1, Math.floor(state.candidates.length / 2));
+    const left = state.candidates.slice(0, mid);
+    const right = state.candidates.slice(mid);
+    if (state.phase !== 'right_half') {
+      const trial = closure([...state.keep, ...left]);
+      const full = closure([...state.keep, ...state.candidates]);
+      if (trial.length < full.length) {
+        state.phase = 'left_half';
+        state.split = mid;
+        state.next = trial;
+        return state;
+      }
+    }
+    const trialRight = closure([...state.keep, ...right]);
+    const full = closure([...state.keep, ...state.candidates]);
+    if (trialRight.length < full.length) {
+      state.phase = 'right_half';
+      state.split = mid;
+      state.next = trialRight;
+      return state;
+    }
+    state.culprits = right.slice(0, 1);
+    state.candidates = state.culprits;
+    state.next = null;
+    return state;
+  }
+  state.feedback = failed => {
+    state.step++;
+    if (state.phase === 'suspect_check') {
+      if (!failed) {
+        state.candidates = state.checking;
+        if (state.candidates.length <= 1) { state.culprits = state.candidates; state.next = null; return state; }
+        state.keep = order.filter(id => !state.checking.includes(id));
+      } else {
+        state.candidates = state.candidates.filter(id => state.next.includes(id));
+      }
+      state.phase = 'init';
+      return advance();
+    }
+    const mid = state.split || Math.max(1, Math.floor(state.candidates.length / 2));
+    const left = state.candidates.slice(0, mid);
+    const right = state.candidates.slice(mid);
+    if (state.phase === 'left_half') {
+      if (failed) {
+        state.candidates = left.filter(id => state.next.includes(id));
+        state.phase = 'init';
+      } else {
+        state.phase = 'right_half';
+      }
+      return advance();
+    }
+    if (failed) {
+      const neededLeft = left.filter(id => state.next.includes(id));
+      state.keep = [...new Set([...state.keep, ...neededLeft])];
+      state.candidates = right.filter(id => state.next.includes(id));
+    } else {
+      state.culprits = [left[left.length - 1], right[0]].filter(Boolean);
+      state.candidates = state.culprits;
+      state.next = null;
+      return state;
+    }
+    state.phase = 'init';
+    return advance();
+  };
+  return advance();
+}
+
+// Explicitly fictional metadata, passed through the same scanner and solver as an imported library.
+function atlasExample() {
+  const modules=[
+    ['KnoxCore','ItemAPI','WorldAPI','SpawnTables','EventBus','RecipeKit','TileIndex','SoundBank'],
+    ['FieldManual','GearSlots','ToolRack','RationKit','CampStove','RainBarrel','FieldRadio','CabinLights'],
+    ['RoadAtlas','MapSymbols','CreekTiles','RailYard','RiverBridge','TownSigns','ForestPaths','OldHighway'],
+    ['VehicleAPI','AxleKit','MotorPool','FuelGauge','RoadPatrol','TransitVan','TrailBike','TrailerKit'],
+    ['WeatherBus','WindModel','ColdFront','StormLayer','CloudCover','RainTracks','NightFog','ClearSkies'],
+    ['SurvivalKit','MedShelf','FirstAid','WaterFilter','CraftBench','PantryList','SupplyCrate','WatchTower']
+  ].flat();
+  const files=[], paths=[], active=[];
+  modules.forEach((id,i)=>{
+    const folder='示例/mods/'+id+'/';
+    const deps=new Set();
+    if(i>0)deps.add(modules[Math.floor((i-1)/3)]);
+    if(i>7){deps.add(modules[i%7]);deps.add(modules[Math.floor(i/2)]);}
+    if(i>15)deps.add(modules[(i*5)%13]);
+    const clash=id==='RoadPatrol'?'\nincompatible=TrailBike':id==='NightFog'?'\nincompatible=ClearSkies':'';
+    files.push({path:folder+'mod.info',text:'id='+id+'\nname='+id+'\nrequire='+[...deps].join(',')+clash});
+    if(i<9||i%4!==3)active.push(id);
+    if(['CabinLights','NightFog'].includes(id))for(const f of ['WorldLight.lua','LampGrid.lua','Interior.lua'])paths.push(folder+'media/lua/client/'+f);
+    if(['CreekTiles','RiverBridge'].includes(id))paths.push(folder+'media/maps/creek/world_30_25.lotpack');
+    if(['GearSlots','SurvivalKit'].includes(id))paths.push(folder+'media/anims_x/bob/skeleton_idle.anim');
+  });
+  return {infos:files,paths,active,choices:[['KnoxCore','must'],['RoadPatrol','high'],['NightFog','high']]};
+}
+
+function makeAtlas(rows,evidence,overlaps,order,solver=null) {
+  const effectiveOrder = order?.length ? order : (solver?.previewOrder || []);
+  const blockedIds = new Set(solver?.blocker?.ids || []);
+  const nodes=rows.map((r,index)=>({id:r.id,row:r,index,links:new Set(),degree:0,alerts:0,blocker:blockedIds.has(r.id)}));
+  const by=new Map(nodes.map(n=>[n.id,n]));
+  const pairs=new Map();
+  function pair(a,b){
+    if(!by.has(a)||!by.has(b))return;
+    const [from,to]=by.get(a).index<=by.get(b).index?[a,b]:[b,a];
+    const key=JSON.stringify([from,to]);
+    if(!pairs.has(key))pairs.set(key,{key,from,to,rules:[],files:[],conflict:false,blocking:false});
+    return pairs.get(key);
+  }
+  for(const rule of evidence){const p=pair(rule.from,rule.to);if(p)p.rules.push(rule);}
+  for(const n of nodes)for(const [other,files] of overlaps(n.id)){
+    if(n.index>by.get(other)?.index)continue;
+    const p=pair(n.id,other);
+    if(p)p.files=files.map(key=>({key,from:overlaps.original?.(p.from,key)||key,to:overlaps.original?.(p.to,key)||key}));
+  }
+  const active=new Set(effectiveOrder);
+  for(const id of blockedIds)active.add(id);
+  const edges=[...pairs.values()];
+  for(const p of edges){
+    p.hard=p.rules.some(r=>r.type==='clashes');
+    p.blocking=(blockedIds.has(p.from)&&blockedIds.has(p.to))||(p.hard&&active.has(p.from)&&active.has(p.to));
+    p.conflict=p.hard||p.files.length>0;
+    for(const [id,other] of [[p.from,p.to],[p.to,p.from]]){
+      const n=by.get(id);n.links.add(other);n.degree=n.links.size;if(p.conflict)n.alerts++;
+      if(p.blocking)n.blocker=true;
+    }
+  }
+  const spineList=[...effectiveOrder,...[...blockedIds].filter(id=>!effectiveOrder.includes(id)&&by.has(id))];
+  const rank=new Map(spineList.map((id,i)=>[id,i]));
+  const axis=t=>({x:0.50+.074*Math.sin(t*5.6-.8)+.055*t,y:.08+.82*t});
+  const off=nodes.filter(n=>!rank.has(n.id));
+  off.forEach((n,i)=>{
+    const t=(i+.6)/(off.length+.2), anchor=axis(t);
+    const wing=(i%2?1:-1)*(.125+.108*(.5+.5*Math.sin(i*2.399)));
+    n.x=anchor.x+wing;n.y=anchor.y+.038*Math.sin(i*1.87);
+  });
+  for(const n of nodes)if(rank.has(n.id)){
+    const t=spineList.length===1?.5:rank.get(n.id)/(spineList.length-1);
+    Object.assign(n,axis(t));n.x+=.005*Math.sin(rank.get(n.id)*.92);
+  }
+  const healthy = !!(order?.length && !blockedIds.size);
+  return {nodes,by,edges,order:spineList,active,healthy,blockedIds};
+}
+// Draw static graph geometry once per view change. Only a bounded pulse layer animates.
+function createAtlasCanvas({canvas,labels,onPick,zoomOut}) {
+  const stage=canvas.parentElement, ctx=canvas.getContext('2d');
+  const glow=document.createElement('canvas');
+  glow.className='pulse-layer';glow.setAttribute('aria-hidden','true');canvas.after(glow);
+  const anim=glow.getContext('2d');
+  let model=null, xray=false, pinned=null, hover=null, frame=0, pulseFrame=0, lastPulse=0;
+  let scale=1, dx=0, dy=0, w=1,h=1,area=1, dpr=1, drawer=false;
+  let dots=[],arcs=[],hits=[],pulses=[],drag=null,pinch=null,visible=true;
+  const pointers=new Map(), motion=matchMedia('(prefers-reduced-motion: reduce)');
+  function pos(n){
+    const top=w<620?122:0,bottom=w<620?36:0;
+    const y=top+n.y*(h-top-bottom);
+    return {x:area*(.5+(n.x-.5)*scale)+dx,y:h/2+(y-h/2)*scale+dy};
+  }
+  const same=(a,b)=>a?.kind===b?.kind&&a?.id===b?.id;
+  const orient=(id,edge)=>id===edge.from||id===edge.to;
+  const bez=(a,c,b,t)=>({x:(1-t)**2*a.x+2*(1-t)*t*c.x+t*t*b.x,y:(1-t)**2*a.y+2*(1-t)*t*c.y+t*t*b.y});
+  function path(edge,context){
+    context.beginPath();context.moveTo(edge.a.x,edge.a.y);
+    context.quadraticCurveTo(edge.c.x,edge.c.y,edge.b.x,edge.b.y);
+  }
+  function line(x,y,X,Y,color,width=1){
+    ctx.strokeStyle=color;ctx.lineWidth=width;ctx.beginPath();ctx.moveTo(x,y);ctx.lineTo(X,Y);ctx.stroke();
+  }
+  function circle(context,x,y,r,color){
+    context.beginPath();context.fillStyle=color;context.arc(x,y,r,0,Math.PI*2);context.fill();
+  }
+  function invalidate(){if(!frame)frame=requestAnimationFrame(draw);}
+  function size(){
+    w=stage.clientWidth;h=stage.clientHeight;dpr=Math.min(devicePixelRatio||1,2);
+    for(const [surface,context] of [[canvas,ctx],[glow,anim]]){
+      surface.width=Math.max(1,Math.round(w*dpr));surface.height=Math.max(1,Math.round(h*dpr));
+      context.setTransform(dpr,0,0,dpr,0,0);
+    }
+    invalidate();
+  }
+  function draw(){
+    frame=0;area=drawer&&w>740?w-280:w;
+    dots=[];arcs=[];hits=[];pulses=[];labels.replaceChildren();ctx.clearRect(0,0,w,h);
+    anim.clearRect(0,0,w,h);
+    if(!model)return;
+    const probe=hover||pinned;
+    const edgeProbe=probe?.kind==='edge'?model.edges.find(e=>e.key===probe.id):null;
+    const direct=new Set();
+    if(edgeProbe){direct.add(edgeProbe.from);direct.add(edgeProbe.to);}
+    else if(probe?.kind==='node'){direct.add(probe.id);for(const id of model.by.get(probe.id)?.links||[])direct.add(id);}
+    const related=e=>!probe||(edgeProbe?edgeProbe===e:orient(probe.id,e));
+    ctx.globalCompositeOperation='lighter';
+    if(!xray&&model.order.length>1){
+      const chain=model.order.map(id=>pos(model.by.get(id)));
+      const spine=new Path2D();spine.moveTo(chain[0].x,chain[0].y);
+      for(let i=1;i<chain.length;i++){
+        const a=chain[i-1],b=chain[i],mid=(a.y+b.y)/2;
+        spine.bezierCurveTo(a.x,mid,b.x,mid,b.x,b.y);
+      }
+      ctx.globalAlpha=probe ? 0.08 : 1;
+      const spineLayers = model.healthy
+        ? [[16,'#10b98118'],[8,'#10b9813a'],[3,'#38bdf880'],[1.2,'#ecfdf5dd']]
+        : [[16,'#ff3b5c1c'],[8,'#ff3b5c42'],[3,'#f59e0b80'],[1.2,'#ffe4e6cc']];
+      for(const [width,color] of spineLayers){
+        ctx.lineWidth=width;ctx.strokeStyle=color;ctx.stroke(spine);
+      }
+    }
+    const tagCandidates=[];
+    for(let i=0;i<model.edges.length;i++){
+      const e=model.edges[i];if(xray&&!e.conflict)continue;
+      const na=model.by.get(e.from),nb=model.by.get(e.to),a=pos(na),b=pos(nb);
+      const wing=i%2?1:-1;
+      const bulge=(.065+.18*(.5+.5*Math.sin(i*2.399))+.30*Math.abs(na.y-nb.y))*area*scale;
+      const c={x:(a.x+b.x)/2+wing*bulge,y:(a.y+b.y)/2+(.018*Math.sin(i*1.8)*h*scale)};
+      const arc={e,a,b,c};arcs.push(arc);
+      const near=related(e),active=model.active.has(e.from)&&model.active.has(e.to);
+      ctx.globalAlpha=near ? 1 : 0.08;
+      ctx.lineWidth=e.blocking?2.2:e.conflict?1.2:near&&probe?1:.68;
+      ctx.strokeStyle=e.blocking?'#ff3b5cee':e.conflict?(e.hard?'#ff3b5cae':'#f59e0bba'):active||probe?'#34d39962':'#38bdf82a';
+      if(e.conflict)ctx.setLineDash(e.blocking?[6,3]:[4,4]);
+      path(arc,ctx);ctx.stroke();ctx.setLineDash([]);
+      // Multiple filaments share the endpoints of one dependency, like a nerve bundle.
+      if(active&&near&&!e.conflict&&model.edges.length<=750){
+        ctx.lineWidth=.58;ctx.strokeStyle='#10b9812e';
+        for(const offset of [-1,1]){
+          path({a,b,c:{x:c.x+offset*bulge*.12,y:c.y+offset*h*.014}},ctx);ctx.stroke();
+        }
+      }
+      if(e.conflict&&near)tagCandidates.push({...arc,mid:bez(a,c,b,.5)});
+      if(!e.conflict&&active&&near&&pulses.length<32){
+        const rule=e.rules[0],reverse=rule&&((rule.from===e.from)!==(rule.type==='before'));
+        pulses.push({...arc,reverse,phase:(i*.618)%1});
+      }
+    }
+    for(const n of model.nodes){
+      if(xray&&!n.alerts&&!n.blocker)continue;
+      const pt=pos(n),active=model.active.has(n.id),selected=probe?.kind==='node'&&probe.id===n.id;
+      const radius=n.blocker?6.2:Math.min(5,2+Math.sqrt(n.degree)*.49),near=!probe||direct.has(n.id);
+      if(pt.x<0||pt.x>area||pt.y<0||pt.y>h)continue;
+      ctx.globalAlpha=near ? 1 : 0.08;
+      const color=selected?'#f59e0b':n.blocker?'#ff3b5c':n.alerts?'#fb7185':active?(model.healthy?'#6ee7b7':'#e4f6ff'):'#2a3241';
+      if(active||n.alerts||n.blocker||selected){
+        circle(ctx,pt.x,pt.y,radius*(n.blocker?3.1:2.3),color+(n.blocker?'32':'15'));
+        ctx.lineWidth=n.blocker?1.4:.7;ctx.strokeStyle=color+(n.blocker?'cc':'62');ctx.beginPath();ctx.arc(pt.x,pt.y,radius+2.5,0,2*Math.PI);ctx.stroke();
+      }
+      circle(ctx,pt.x,pt.y,active||n.alerts||n.blocker?radius*.8:radius,active||n.alerts||n.blocker||selected?color:color+'33');
+      dots.push({n,...pt,radius});
+    }
+    ctx.globalAlpha=1;ctx.globalCompositeOperation='source-over';
+    const tagRects=[];
+    for(const {e,mid} of tagCandidates){
+      if(mid.x<12||mid.x>area-12||mid.y<40||mid.y>h-36)continue;
+      if(tagRects.length>=24||tagRects.some(p=>Math.abs(mid.x-p.x)<66&&Math.abs(mid.y-p.y)<16))continue;
+      const tag=document.createElement('span');tag.className='edge-tag'+(e.hard?' hard':'');
+      tag.textContent=e.files.length?'['+e.files.length+' FILE'+(e.files.length===1?'':'S')+']':'[CLASH]';
+      tag.style.left=mid.x+'px';tag.style.top=mid.y+'px';tag.dataset.edge=e.key;labels.append(tag);
+      tagRects.push(mid);hits.push({x:mid.x-27,y:mid.y-9,width:54,height:18,ref:{kind:'edge',id:e.key}});
+    }
+    const slots=w<620?3:7,topMargin=w<620?158:130;
+    const pool=[...dots].filter(p=>!probe||direct.has(p.n.id)).sort((a,b)=>{
+      const weight=p=>(probe?.id===p.n.id?1e5:0)+p.n.alerts*5+p.n.degree;
+      return weight(b)-weight(a);
+    }).slice(0,slots*2);
+    const sides=[[],[]];
+    for(const dot of pool){
+      const left=sides[0].length<sides[1].length||(sides[0].length===sides[1].length&&dot.x<area/2);
+      sides[left?0:1].push(dot);
+    }
+    for(let side=0;side<2;side++){
+      const items=sides[side].sort((a,b)=>a.y-b.y), margin=area<500?9:28;
+      const width=Math.min(160,area*.20);
+      let prev=topMargin-20;
+      items.forEach((p,i)=>{
+        const y=Math.max(prev+19,Math.min(p.y,h-58-(items.length-i-1)*19));prev=y;
+        if(y>h-38)return;
+        const x=side?area-margin-width:margin;
+        const label=document.createElement('span');label.className='annotation'+(probe?.id===p.n.id?' probe':'');
+        label.textContent=p.n.id;label.dataset.node=p.n.id;label.style.left=x+'px';label.style.top=y+'px';
+        label.style.maxWidth=width+'px';labels.append(label);
+        const size=Math.min(width,label.offsetWidth),end=side?x:x+size,bend=end+(side?-13:13);
+        line(p.x,p.y,bend,y,'#354150a0',.65);line(bend,y,end,y,'#64748b95',.7);
+        hits.push({x,y:y-9,width:size,height:18,ref:{kind:'node',id:p.n.id}});
+      });
+    }
+    if(!dots.length)zoomOut.empty(xray&&model.nodes.length?'当前库没有检测到冲突对。':!model.nodes.length?'打开模组库，读取目录或载入示例。':'');
+    else zoomOut.empty('');
+    zoomOut.value(Math.round(scale*100));
+    if(!pulseFrame&&pulses.length&&!motion.matches&&visible&&!document.hidden)pulseFrame=requestAnimationFrame(pulse);
+  }
+  function pulse(time){
+    pulseFrame=0;
+    if(!visible||document.hidden||motion.matches||!pulses.length)return;
+    if(time-lastPulse>40){
+      lastPulse=time;anim.clearRect(0,0,w,h);anim.globalCompositeOperation='lighter';
+      for(const p of pulses){
+        const t=(time/6500+p.phase)%1,at=bez(p.a,p.c,p.b,p.reverse?1-t:t);
+        circle(anim,at.x,at.y,1.2,'#75d7ffb0');
+      }
+    }
+    pulseFrame=requestAnimationFrame(pulse);
+  }
+  function locate(x,y){
+    for(const hit of hits)if(x>=hit.x&&x<=hit.x+hit.width&&y>=hit.y&&y<=hit.y+hit.height)return hit.ref;
+    let nearest=100,found=null;
+    for(const p of dots){const d=(p.x-x)**2+(p.y-y)**2;if(d<nearest){nearest=d;found={kind:'node',id:p.n.id};}}
+    if(found)return found;
+    for(const p of arcs){if(!p.e.conflict)continue;
+      path(p,ctx);ctx.lineWidth=12;const match=ctx.isPointInStroke(x*dpr,y*dpr);ctx.lineWidth=1;
+      if(match)return {kind:'edge',id:p.e.key};
+    }
+    return null;
+  }
+  const local=e=>{const r=canvas.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top};};
+  function zoom(factor,x=area/2,y=h/2){
+    const next=Math.max(.28,Math.min(6,scale*factor)),ratio=next/scale;
+    dx=x-area/2-(x-area/2-dx)*ratio;dy=y-h/2-(y-h/2-dy)*ratio;scale=next;invalidate();
+  }
+  function fit(){scale=1;dx=0;dy=0;invalidate();}
+  canvas.addEventListener('wheel',e=>{e.preventDefault();const pt=local(e);zoom(Math.exp(-Math.sign(e.deltaY)*Math.min(Math.abs(e.deltaY)*.002,.24)),pt.x,pt.y);},{passive:false});
+  canvas.onpointerdown=e=>{
+    if(e.button!==0)return;
+    const p=local(e);canvas.setPointerCapture(e.pointerId);pointers.set(e.pointerId,p);
+    drag={...p,start:p,moved:false};canvas.classList.add('drag');
+    if(pointers.size===2){const [a,b]=pointers.values();pinch=Math.hypot(a.x-b.x,a.y-b.y);drag.moved=true;}
+  };
+  canvas.onpointermove=e=>{
+    const p=local(e);
+    if(drag&&pointers.has(e.pointerId)){
+      pointers.set(e.pointerId,p);
+      if(pointers.size===2){const [a,b]=pointers.values(),d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch)zoom(d/pinch,(a.x+b.x)/2,(a.y+b.y)/2);pinch=d;return;}
+      if(Math.hypot(p.x-drag.start.x,p.y-drag.start.y)>3)drag.moved=true;
+      if(drag.moved){dx+=p.x-drag.x;dy+=p.y-drag.y;hover=null;invalidate();}
+      drag.x=p.x;drag.y=p.y;return;
+    }
+    const ref=locate(p.x,p.y);if(!same(ref,hover)){hover=ref;canvas.classList.toggle('probing',!!ref);invalidate();}
+  };
+  function release(e,cancelled){
+    if(!pointers.has(e.pointerId))return;
+    const p=local(e),click=!cancelled&&drag&&!drag.moved;
+    pointers.delete(e.pointerId);pinch=null;
+    if(pointers.size){const q=[...pointers.values()][0];drag={...q,start:q,moved:true};return;}
+    drag=null;canvas.classList.remove('drag');
+    if(click){const ref=locate(p.x,p.y);hover=null;onPick(ref);}
+  }
+  canvas.onpointerup=e=>release(e,false);canvas.onpointercancel=e=>release(e,true);
+  canvas.onpointerleave=()=>{if(!drag&&hover){hover=null;invalidate();}};
+  canvas.onkeydown=e=>{
+    const shifts={ArrowLeft:[40,0],ArrowRight:[-40,0],ArrowUp:[0,40],ArrowDown:[0,-40]};
+    if(shifts[e.key]){e.preventDefault();dx+=shifts[e.key][0];dy+=shifts[e.key][1];invalidate();}
+    else if(e.key==='+'||e.key==='=')zoom(1.2);else if(e.key==='-')zoom(1/1.2);
+    else if(e.key==='Home'){e.preventDefault();fit();}else if(e.key==='Escape')onPick(null);
+  };
+  new ResizeObserver(size).observe(stage);
+  new IntersectionObserver(entries=>{visible=entries[0].isIntersecting;if(visible)invalidate();}).observe(stage);
+  motion.addEventListener('change',invalidate);document.addEventListener('visibilitychange',invalidate);
+  return {set(m){model=m;hover=null;invalidate();},filter(v){xray=v;hover=null;invalidate();},
+    probe(ref,open){pinned=ref;hover=null;drawer=open;invalidate();},zoom,fit};
+}
+
+function setupTelemetry(openMod, actOnMod) {
+  const get=id=>document.getElementById(id);
+  const make=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
+  const inspector=get('inspector'),body=get('probe-content'),stage=get('graph');
+  const ruleNames={requires:'依赖',after:'晚于加载',before:'先于加载',clashes:'声明互斥'};
+  let data=null,settings=new Map(),probe=null,filtered=false,orderKnown=false,latest=null;
+  const graph=createAtlasCanvas({canvas:stage,labels:get('annotations'),onPick:select,
+    zoomOut:{value:n=>get('zoom').textContent=n+'%',empty:text=>{get('no-graph').hidden=!text;get('no-graph').textContent=text;}}});
+  function say(text) {
+    if(!text)return;
+    const log=get('log'),li=make('li','');
+    li.append(make('time',new Date().toLocaleTimeString('en-GB')),document.createTextNode(text));
+    log.prepend(li);while(log.children.length>60)log.lastChild.remove();
+  }
+  function badge(text,cls){body.append(make('span',text,'badge '+(cls||'')),document.createTextNode(' '));}
+  function action(text,fn,cls='probe-row'){const btn=make('button',text,cls);btn.onclick=fn;body.append(btn);}
+  function semanticSummary(files){
+    const domains=new Map();
+    for(const f of files){const d=classifyMediaDomain(f.key);domains.set(d.label,(domains.get(d.label)||0)+1);}
+    return [...domains.entries()].map(([k,c])=>`${k}（${c}）`).join('、');
+  }
+  function showEdge(e) {
+    const nameA=data.by.get(e.from)?.row.name||e.from, nameB=data.by.get(e.to)?.row.name||e.to;
+    body.append(make('h2',nameA+' ↔ '+nameB));
+    if(e.blocking)badge('BLOCKER','conf');
+    else if(e.hard)badge('CONFLICT','conf');
+    if(e.files.length)badge('OVERRIDE','over');
+    if(!e.conflict&&data.active.has(e.from)&&data.active.has(e.to))badge('HEALTHY','ok');
+    if(e.hard&&actOnMod){
+      body.append(make('p','功能互斥冲突：只需禁用其中一方，主干即可恢复绿灯可玩状态。'));
+      action('✓ 保留「'+nameA+'」· 点掉「'+nameB+'」',()=>{actOnMod('resolve_pair',e.from,e.to);say('已保留 '+nameA+'，禁用 '+nameB);},'probe-row resolve-btn');
+      action('✓ 保留「'+nameB+'」· 点掉「'+nameA+'」',()=>{actOnMod('resolve_pair',e.to,e.from);say('已保留 '+nameB+'，禁用 '+nameA);},'probe-row resolve-btn');
+    }
+    for(const id of [e.from,e.to])action('⌖ 查看节点 '+id,()=>select({kind:'node',id}));
+    for(const rule of e.rules)body.append(make('p',rule.from+' '+ruleNames[rule.type]+' '+rule.to+' · '+rule.source));
+    if(e.files.length){
+      body.append(make('h3','语义影响：'+semanticSummary(e.files)),make('p','默认已按加载次序决定覆盖权；进阶玩家可展开核查底层文件树。'));
+      const det=document.createElement('details');
+      det.append(make('summary','展开底层文件覆盖树（'+e.files.length+' 项）'));
+      for(const f of e.files)det.append(make('div',f.key+'\nA  '+f.from+'\nB  '+f.to,'file-entry'));
+      body.append(det);
+    }
+  }
+  function edgeAction(e){
+    const desc=e.blocking?'阻断红线':e.hard?'声明互斥':e.files.length?semanticSummary(e.files):ruleNames[e.rules[0]?.type]||'顺序';
+    action('['+desc+'] '+e.from+' ↔ '+e.to,()=>select({kind:'edge',id:e.key}));
+  }
+  function renderProbe() {
+    inspector.hidden=!probe;body.replaceChildren();
+    if(!probe||!data)return;
+    if(probe.kind==='list'){
+      body.append(make('h2','阻断红线与覆盖项'));
+      const blockers=data.edges.filter(e=>e.blocking);
+      const items=data.edges.filter(e=>e.conflict);
+      if(blockers.length)body.append(make('p','检测到 '+blockers.length+' 条阻断红线，点开即可一键解除阻断使主干变绿：','warning'));
+      if(!items.length)body.append(make('p','当前库未发现声明互斥或同路径覆盖，链路完全健康。'));
+      items.sort((a,b)=>Number(b.blocking)-Number(a.blocking)||Number(b.hard)-Number(a.hard)).forEach(edgeAction);
+    }else if(probe.kind==='edge'){
+      const e=data.edges.find(e=>e.key===probe.id);if(e)showEdge(e);
+    }else{
+      const n=data.by.get(probe.id);if(!n)return;
+      body.append(make('h2',n.row.name),make('p',n.id));
+      if(n.blocker)badge('BLOCKER · 阻断红点','conf');
+      if(settings.get(n.id)==='must')badge('LOCKED');
+      if(settings.get(n.id)==='off')badge('DISABLED');
+      if(n.row.problem)body.append(make('p',n.row.problem,'warning'));
+      if(data.active.has(n.id)&&!n.blocker)badge('HEALTHY SPINE','ok');
+      if(actOnMod){
+        if(settings.get(n.id)!=='off'&&(n.blocker||n.alerts||data.active.has(n.id))){
+          action(n.blocker?'✕ 点掉此阻断红点（整条链路变绿）':'✕ 禁用此模组并重算链路',()=>{actOnMod('disable',n.id);say('已点掉 '+n.id+'，正在重算健康主干');},'probe-row resolve-btn');
+        }else if(settings.get(n.id)==='off'){
+          action('↺ 恢复启用此模组',()=>{actOnMod('auto',n.id);say('已恢复 '+n.id);},'probe-row resolve-btn');
+        }
+      }
+      body.append(make('p',n.row.source));
+      action('在列表中定位 ↗',()=>openMod(n.id));
+      const edges=data.edges.filter(e=>e.from===n.id||e.to===n.id);
+      body.append(make('h3','直接关系 · '+edges.length));edges.forEach(edgeAction);
+    }
+  }
+  function select(ref){
+    probe=ref;graph.probe(ref?.kind==='list'?null:ref,!!ref);renderProbe();
+  }
+  function matrix(){
+    if(!data)return;
+    const canvas=get('matrix'),r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
+    if(!r.width||!r.height)return;
+    canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);
+    const c=canvas.getContext('2d');c.scale(d,d);
+    const nodes=data.nodes;
+    const step=Math.max(1,Math.min(11,Math.floor(Math.sqrt(r.width*r.height/Math.max(1,nodes.length)))));
+    const cols=Math.max(1,Math.floor(r.width/step)), lines=Math.max(1,Math.floor(r.height/step));
+    const bucket=Math.max(1,Math.ceil(nodes.length/(cols*lines)));
+    for(let i=0;i<nodes.length;i+=bucket){
+      const slice=nodes.slice(i,i+bucket),k=Math.floor(i/bucket);
+      const color=slice.some(n=>n.blocker)?'#ff3b5c':slice.some(n=>n.alerts)?'#f59e0b':slice.some(n=>data.active.has(n.id))?'#34d399':'#344052';
+      c.fillStyle=color;c.beginPath();c.arc((k%cols+.5)*step,(Math.floor(k/cols)+.5)*step,Math.max(.5,step*.22),0,2*Math.PI);c.fill();
+    }
+    canvas.title=bucket===1?'每点一个模组：绿色=健康主干，红色=阻断红点，琥珀=文件覆盖':'每点最多 '+bucket+' 个模组，优先显示冲突';
+  }
+  new ResizeObserver(matrix).observe(get('matrix'));
+  function refresh(rows,evidence,overlaps,order,choices,label,version,solver){
+    data=makeAtlas(rows,evidence,overlaps,order,solver);settings=new Map(choices);
+    orderKnown=order!==null;latest=solver;
+    if(probe&&(probe.kind==='node'&&!data.by.has(probe.id)||probe.kind==='edge'&&!data.edges.some(e=>e.key===probe.id)))select(null);
+    graph.set(data);renderProbe();
+    const conflicts=data.edges.filter(e=>e.conflict).length, coverage=rows.length&&orderKnown?Math.round((order.length)/rows.length*100):0;
+    get('m-total').textContent=rows.length;
+    get('m-active').textContent=orderKnown?order.length+' 🟢':(data.blockedIds.size?'阻断 🔴':'—');
+    get('m-valid').textContent=latest?(latest.feasibleCount?'≥'+latest.feasibleCount:latest.cutoff?'?':'0'):'—';
+    get('m-conflict').textContent=conflicts;get('m-conflict').classList.toggle('has-alert',conflicts>0||data.blockedIds.size>0);
+    get('coverage-value').textContent=orderKnown?coverage+'%':'阻断';
+    get('gauge').style.setProperty('--fill',(orderKnown?coverage:0)+'%');
+    get('coverage-note').textContent=orderKnown?order.length+' / '+rows.length+' 健康可玩':'点击红色阻断节点即可解除冲突变绿';
+    get('matrix-count').textContent=rows.length+' MODS';
+    get('context').textContent=label+'  /  BUILD '+version+(data.healthy?'  ·  主干健康可玩':'  ·  存在阻断红点');
+    matrix();
+  }
+  get('xray').onclick=()=>{
+    filtered=!filtered;get('xray').setAttribute('aria-pressed',String(filtered));
+    if(filtered&&probe?.kind==='node'&&!data.by.get(probe.id)?.alerts&&!data.by.get(probe.id)?.blocker)select(null);
+    if(filtered&&probe?.kind==='edge'&&!data.edges.find(e=>e.key===probe.id)?.conflict)select(null);
+    graph.filter(filtered);say(filtered?'透视开启 · 仅聚焦冲突红线与阻断项':'透视关闭 · 显示完整健康主干');
+  };
+  get('conflicts').onclick=()=>select({kind:'list'});
+  get('close-probe').onclick=()=>{select(null);stage.focus();};
+  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&probe&&!document.querySelector('dialog[open]'))select(null);});
+  get('zoom-in').onclick=()=>graph.zoom(1.2);get('zoom-out').onclick=()=>graph.zoom(1/1.2);get('fit').onclick=graph.fit;
+  return {refresh,say,select,reset(){select(null);if(filtered)get('xray').click();graph.fit();get('log').replaceChildren();}};
+}
+// Only the loopback desktop launcher has access to files and game processes.
+function connectEnvironment({library,draft,missingIds,parents,saveLock,onState,disableMods}) {
+  const el=id=>document.getElementById(id);
+  const local=location.hostname==='127.0.0.1' && location.protocol==='http:';
+  if(!local)return null;
+  const fragment=new URLSearchParams(location.hash.slice(1));
+  let token=fragment.get('env');
+  if(token){sessionStorage.setItem('environment-key',token);history.replaceState(null,'',location.pathname);}
+  else token=sessionStorage.getItem('environment-key');
+  if(!token)return null;
+  let current=null,busy=false,scanned=false;
+  el('environment').hidden=false;
+  const name=()=>el('env-name').value.trim()||'默认玩法';
+  async function call(action,data={}) {
+    const response=await fetch('/environment',{method:'POST',headers:{'Content-Type':'application/json','X-Planner-Token':token},body:JSON.stringify({name:name(),action,...data})});
+    const obj=await response.json();
+    if(!response.ok)throw Error(obj.error||'环境服务不可用');return obj;
+  }
+  const message=text=>{el('env-message').textContent=text;};
+  function paint(s){
+    current=s;
+    el('env-names').replaceChildren(...(s.profiles||[]).map(p=>new Option(p,p)));
+    const driftText=s.lastDrift?.length?` · 已兼容更新 ${s.lastDrift.length} 项`:'';
+    el('env-state').textContent=s.active
+      ? '已原子锁定 '+s.order.length+' 个模组 · Build '+s.version+driftText+' · '+(s.running?'隔离游戏运行中':s.confirmed?'✓ 已验证存档稳定':s.ended?(s.fatalCrash?'⚠ 上次异常退出':'已退出，可标记为稳定锚点'):'待启动验证')
+      : '尚未提交锁定方案';
+    for(const id of ['env-play','env-share','env-diagnose'])el(id).disabled=!s.active||s.running;
+    const canRollback = !!(s.good || (s.history && s.history.length > 1));
+    el('env-back').disabled=!canRollback||s.running;
+    el('env-good').disabled=!s.ended||s.trial||s.exit!==0||s.confirmed;
+    const d=s.diagnosis;
+    el('env-trial').disabled=!d||d.next===null||!!d.awaiting||s.running;
+    for(const id of ['env-pass','env-fail'])el(id).disabled=!d?.awaiting||d.awaiting!==s.lastRun||!s.ended;
+    const culprits = d?.culprits?.length ? d.culprits : (s.fatalCrash && s.suspects?.length ? [s.suspects[0]] : []);
+    const culpritBtn = el('env-disable-culprit');
+    culpritBtn.hidden = !culprits.length || s.running;
+    if (culprits.length) {
+      culpritBtn.textContent = '⚡ 一键禁用元凶模组（' + culprits.join('、') + '）并重排';
+      culpritBtn.onclick = () => { disableMods?.(culprits); message('已禁用 ' + culprits.join('、') + '，可点击一键挂载开玩。'); };
+    }
+    const stepText = d && d.next !== null ? `第 ${(d.step||0)+1} 步（预计剩余 ${d.estimatedSteps||1} 步，当前嫌疑池 ${d.candidates.length} 项）：` : '';
+    el('env-issue').textContent=(s.suspects?.length?'崩溃日志线索指向：'+s.suspects.join('、')+'。 ':'')+
+      (d?.baseFailed?'纯净无模组环境也复现异常，请检查游戏本体或显卡驱动。':
+       d?.next===null?(d.interaction?'定位到双模组组合冲突：':'已精准定位元凶模组：')+(d.culprits||d.candidates).join('、'):
+       d?stepText+'本轮沙盒测试 '+(d.baseline?'纯净原版基准环境':d.next.length+' 个模组及必要前置'):'');
+    onState?.(s);
+  }
+  async function run(label,fn){
+    if(busy)return;
+    busy=true;el('env-controls').disabled=true;message(label);
+    try{await fn();}catch(error){message(error.message);}
+    finally{busy=false;el('env-controls').disabled=false;}
+  }
+  function scanData(s,preserve=false,useSaved=true){
+    scanned=true;library(s,preserve,useSaved);paint(s.state);
+  }
+  const handle=(id,label,fn)=>el(id).onclick=()=>run(label,fn);
+  const state=async()=>paint(await call('state'));
+  handle('env-scan','正在扫描本机游戏版本与模组库…',async()=>{scanData(await call('scan'));message('已同步本机隔离环境与模组目录。');});
+  el('env-name').onchange=()=>run('切换隔离配置流派…',async()=>{if(scanned)scanData(await call('scan'));else await state();message('已切换至独立配置与存档空间：'+name());});
+  async function fillRequirements(){
+    const seen=new Set();
+    for(;;){
+      const id=missingIds().find(i=>!seen.has(i));if(!id)return seen.size;
+      seen.add(id);message('自动检索前置框架 '+id+' 的创意工坊来源…');
+      const options=await call('lookup',{mod:id,parents:parents(id)});
+      let item=options.length>=1?options[0].item:null;
+      if(options.length>1){
+        const choices=options.map(o=>o.item+'  '+o.title).join('\n');
+        const picked=prompt('前置 '+id+' 发现多个候选来源（默认推荐首项 '+options[0].item+'）：\n'+choices,options[0].item)?.trim();
+        item=picked||options[0].item;
+      }
+      if(!item){
+        item=prompt('请输入前置 '+id+' 对应的 Steam Workshop 数字 ID：')?.trim();
+        if(!item||!/^\d{1,20}$/.test(item))throw Error('尚未取得前置 '+id+'，原环境保持不变。');
+      }
+      scanData(await call('fetch',{mod:id,item}),true,false);
+      if(missingIds().includes(id))throw Error('已下载条目仍未满足 '+id+'，请核对游戏版本。');
+    }
+  }
+  async function adopt(){
+    if(!scanned)throw Error('请先扫描本机环境。');
+    await fillRequirements();const d=draft();paint(await call('commit',{draft:d}));
+  }
+  handle('env-adopt','正在执行起飞前静态安检并生成原子提交…',async()=>{await adopt();message('已生成原子提交并锁定文件哈希。');});
+  handle('env-start','正在补齐前置、执行静态安检并动态挂载模组…',async()=>{
+    await adopt();paint(await call('launch'));message('只读动态挂载完成，隔离游戏已启动！退出后自动卸载无痕。');
+  });
+  handle('env-play','正在通过硬链接镜像与动态目录联接瞬间启动…',async()=>{
+    if(!current?.active)throw Error('请先采纳或导入方案。');
+    paint(await call('launch'));message('隔离单人游戏已启动，游戏本体保持 100% 只读。');
+  });
+  handle('env-back','正在执行秒级原子回滚…',async()=>{paint(await call('rollback'));if(scanned)scanData(await call('scan'));message('已秒级回退到上次稳定状态与对应存档检查点。');});
+  handle('env-good','记录稳定检查点…',async()=>{paint(await call('confirm'));message('当前提交与对应存档已设为黄金回退锚点。');});
+  handle('env-share','生成确定性环境锁文件…',async()=>{await saveLock('pz-environment.lock.json',await call('export'));message('确定性环境锁已导出，可直接分享给新手一键同步。');});
+  el('env-import').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)run('正在校验锁文件并自动同步缺失创意工坊包…',async()=>{
+    const lock=JSON.parse(await f.text());paint(await call('import',{lock,sync:true,allowDrift:true}));scanData(await call('scan'));message('锁文件导入并同步完成！可直接点击一键挂载开玩。');
+  });};
+  handle('env-fetch','正在自动补齐缺失前置框架…',async()=>{
+    const count=await fillRequirements();
+    message(count?`已自动拉取并补全 ${count} 个前置框架，加载顺序已更新。`:'当前组合所需前置均已齐全。');
+  });
+  for(const [id,action,failed] of [['env-diagnose','diagnose'],['env-trial','trial'],['env-pass','feedback',false],['env-fail','feedback',true]])
+    handle(id,'正在推进自动二分排查…',async()=>{paint(await call(action,{failed}));message(action==='trial'?'隔离排查沙盒已启动，不会影响您的正式存档。':'已按二分反馈缩小嫌疑范围。');});
+  handle('env-refresh','正在读取运行与崩溃分析结果…',async()=>{await state();message('会话状态与崩溃日志线索已刷新。');});
+  run('正在连接本机只读隔离环境…',async()=>{await state();scanData(await call('scan'));message('本机只读硬链接隔离层已就绪，支持零污染动态挂载开玩。');});
+  setInterval(()=>{if(!busy&&!document.hidden&&current?.running)run('游戏运行中…',async()=>{await state();message(current.running?'隔离游戏运行中。':'游戏已退出，动态挂载已自动无痕卸载。');});},5000);
+  return {
+    available: true,
+    quickStart: () => el('env-start').click(),
+    fetchMissing: () => el('env-fetch').click(),
+    rollbackTo: targetKey => run('正在回滚至指定原子提交…', async () => { paint(await call('rollback', { targetKey })); if (scanned) scanData(await call('scan')); message('已回滚至所选提交。'); }),
+    switchProfile: targetName => run('切换配置流派…', async () => { el('env-name').value = targetName; if (scanned) scanData(await call('scan')); else await state(); message('已切换至流派：' + targetName); }),
+    createProfile: (targetName, cloneFrom) => run('创建隔离流派…', async () => { el('env-name').value = targetName; paint(await call('profile_create', { targetName, cloneFrom })); if (scanned) scanData(await call('scan')); message('已创建独立隔离流派：' + targetName); }),
+    importLock: lock => run('导入并同步确定性环境锁…', async () => { paint(await call('import', { lock, sync: true, allowDrift: true })); scanData(await call('scan')); message('环境锁已导入并完成前置同步！'); }),
+    exportLock: () => el('env-share').click()
+  };
+}
+
 
 const el = id => document.getElementById(id);
 const node = (tag, text, cls) => {
@@ -199,16 +1615,111 @@ const node = (tag, text, cls) => {
 };
 const levels = {auto:'跟随原配置',must:'必选',high:'高优先',medium:'中优先',low:'低优先',off:'禁用'};
 const relations = {requires:'需要',clashes:'互斥',before:'先于',after:'晚于'};
-const status = text => {el('status').textContent = text;};
+const status = text => {el('status').textContent = text; if(text)monitor?.say(text);};
 const empty = () => ({infos:[],paths:[],active:[],maps:[],rules:[],choices:[],groups:'',version:'41.78.16',label:'本地工作台',native:null,workshop:{}});
 let state=empty(), rows=[], evidence=[], focus='', solution=null, generation=0;
-let overlaps = () => new Map();
-function invalidate() {
-  solution=null; el('export').disabled=true; el('result').replaceChildren(); status('');
+let overlaps = () => new Map(), lastSolve=null, lastPreflight=null;
+let monitor=null, recalcTimer, envBridge=null, desktopState=null, portableBisect=null, lastLogClues=[];
+
+// Portable multi-profile & Git-like atomic commit store (works even offline without server)
+const STORAGE_KEY = 'pz-declarative-profiles-v1';
+let activeProfileName = '默认玩法';
+function loadLocalStore() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (raw) return JSON.parse(raw);
+  } catch {}
+  return { profiles: { '默认玩法': null, '原版画质增强': null, '魔改爽玩': null }, commits: {} };
 }
+function saveLocalStore(data) {
+  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
+}
+function recordLocalCommit(summaryText) {
+  const store = loadLocalStore();
+  const snap = {
+    choices: structuredClone(state.choices),
+    rules: structuredClone(state.rules),
+    groups: state.groups,
+    orderHint: state.orderHint ? [...state.orderHint] : undefined,
+    maps: [...state.maps],
+    active: [...(solution || state.active)],
+    version: state.version
+  };
+  store.profiles[activeProfileName] = snap;
+  const list = store.commits[activeProfileName] || [];
+  const sig = JSON.stringify([snap.active, snap.choices, snap.rules, snap.maps]);
+  if (!list.length || list[list.length - 1].sig !== sig) {
+    list.push({
+      key: 'local-' + Date.now().toString(36),
+      time: new Date().toLocaleTimeString('zh-CN', { hour12: false }),
+      count: snap.active.length,
+      summary: summaryText || `原子提交 · 启用 ${snap.active.length} 项模组`,
+      status: 'verified',
+      sig,
+      snap
+    });
+    if (list.length > 25) list.shift();
+    store.commits[activeProfileName] = list;
+  }
+  saveLocalStore(store);
+  renderCommits();
+}
+function refreshProfileSelect(serverProfiles = null) {
+  const sel = el('portable-profile');
+  const store = loadLocalStore();
+  const names = serverProfiles?.length
+    ? [...new Set([...serverProfiles, activeProfileName])]
+    : [...new Set(['默认玩法', '原版画质增强', '魔改爽玩', ...Object.keys(store.profiles), activeProfileName])];
+  sel.replaceChildren(...names.map(n => new Option(n, n)));
+  sel.value = activeProfileName;
+}
+
+function handleGraphAction(kind, idA, idB) {
+  const prefs = new Map(state.choices);
+  if (kind === 'disable') {
+    prefs.set(idA, 'off');
+  } else if (kind === 'auto') {
+    prefs.delete(idA);
+  } else if (kind === 'resolve_pair') {
+    prefs.set(idA, 'must');
+    prefs.set(idB, 'off');
+  }
+  state.choices = [...prefs];
+  recordLocalCommit(kind === 'resolve_pair' ? `图谱裁决：保留 ${idA}，点掉 ${idB}` : `图谱调整：${idA} → ${kind === 'disable' ? '禁用' : '自动'}`);
+  solve();
+}
+
+function openRelations(id){
+  focus=id;renderEdges();
+  if(!el('relation').open)el('relation').showModal();
+}
+function updateGraph(){
+  if(el('graph-view').open)monitor?.refresh(rows,evidence,overlaps,solution,state.choices,state.label,state.version,lastSolve);
+}
+el('graph-open').onclick=()=>{
+  el('graph-view').showModal();
+  monitor??=setupTelemetry(id=>{
+    el('graph-view').close();el('filter').value='all';el('search').value=id;renderRows();
+    el('mods').querySelector('select')?.focus();
+  }, handleGraphAction);
+  updateGraph();
+};
+el('close-graph').onclick=()=>el('graph-view').close();
+el('workspace-options').onclick=()=>el('settings').showModal();
+for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>button.closest('dialog').close();
+el('small-demo').onclick=()=>{el('settings').close();el('demo').click();};
+
+function invalidate(refresh=true) {
+  clearTimeout(recalcTimer);lastSolve=null;lastPreflight=null;
+  solution=null; el('export').disabled=true; el('lock-export').disabled=true;
+  el('result').replaceChildren(); status('');
+  renderReadiness();
+  if(refresh)updateGraph();
+}
+
 function rebuild() {
-  invalidate();
-  rows=[]; evidence=[];
+  invalidate(false);
+  rows=[]; evidence=[];let scanError='';
   try {
     rows=state.native ? structuredClone(state.native) : makeRows(state.infos,state.active,state.version);
     const known=new Set(rows.map(r=>r.id));
@@ -225,34 +1736,279 @@ function rebuild() {
       const r=by.get(rule.from);
       if(r && !r[rule.type].includes(rule.to))r[rule.type].push(rule.to);
     }
-  } catch(e){status(e.message);}
-  el('source').textContent=state.label+' · 已识别 '+rows.filter(r=>!r.missing).length+' 个模组 · 原配置 '+state.active.length+' 项 · '+rows.filter(r=>r.missing).length+' 项缺少文件';
+  } catch(e){scanError=e.message;}
+  el('source').textContent=`[${activeProfileName}] `+state.label+' · 已识别 '+rows.filter(r=>!r.missing).length+' 个模组 · 原配置 '+state.active.length+' 项 · '+rows.filter(r=>r.missing).length+' 项缺少文件';
   overlaps=mediaIndex(rows,state.paths||[]);
   el('version').value=state.version; el('version').disabled=!!state.native;
   el('groups').value=state.groups;
   el('ids').replaceChildren(...rows.map(r=>new Option(r.id,r.id)));
   if(!rows.some(r=>r.id===focus))focus=rows[0]?.id||'';
-  renderRules();renderRows();renderEdges();
+  el('graph-open').disabled=!rows.length;
+  renderRules();renderEdges();renderCommits();
+  if(rows.length)solve();
+  else {renderRows();renderReadiness();updateGraph();status(scanError||'导入模组、读取锁文件或载入示例后，算法将自动输出零冲突加载顺序。');}
+  if(rows.length)monitor?.say('读取 '+rows.length+' 个模组 · '+evidence.length+' 条关系声明');
 }
+
+function applyQuickFix(fix) {
+  const prefs = new Map(state.choices);
+  if (fix.kind === 'unblock_must' || fix.kind === 'disable_mod') {
+    for (const id of fix.ids) prefs.set(id, 'off');
+    state.choices = [...prefs];
+    recordLocalCommit('一键解除阻断：禁用 ' + fix.ids.join('、'));
+    solve();
+  } else if (fix.kind === 'enable_deps') {
+    for (const id of fix.ids) prefs.delete(id);
+    state.choices = [...prefs];
+    recordLocalCommit('恢复前置框架：' + fix.ids.join('、'));
+    solve();
+  } else if (fix.kind === 'fetch_deps') {
+    if (envBridge?.available) envBridge.fetchMissing();
+    else status('需要拉取前置：' + fix.ids.join('、') + '（通过 Open planner.cmd 启动本机服务可自动从创意工坊拉取）');
+  } else if (fix.kind === 'sync_maps') {
+    state.maps = [...fix.maps];
+    recordLocalCommit('同步地图加载顺序（共 ' + fix.maps.length + ' 张地图）');
+    solve();
+  } else if (fix.kind === 'swap_overrides') {
+    for (const sw of fix.swaps) {
+      const winner = sw.recommended;
+      const loser = winner === sw.earlier ? sw.later : sw.earlier;
+      if (!state.rules.some(r => r.from === winner && r.to === loser && r.type === 'after')) {
+        state.rules.push({ from: winner, to: loser, type: 'after' });
+      }
+    }
+    state.orderHint = undefined;
+    recordLocalCommit(`采纳 ${fix.swaps.length} 处推荐覆盖顺序`);
+    rebuild();
+  }
+}
+
+function renderReadiness() {
+  const banner = el('readiness-banner');
+  const badge = el('readiness-badge');
+  const title = el('readiness-title');
+  const sub = el('readiness-sub');
+  const pills = el('preflight-pills');
+  const fixes = el('quick-fixes');
+  const heroBtn = el('hero-adopt-export');
+  const backBtn = el('portable-rollback');
+  pills.replaceChildren();
+  fixes.replaceChildren();
+
+  const rep = runPreflightCheck({ rows, solution, lastSolve, state, overlaps });
+  lastPreflight = rep;
+  banner.className = 'readiness-card ' + rep.level;
+  const badgeMap = { idle: '待载入', ready: '🟢 可稳定启动', warn: '🟡 可启动 · 含推荐优化', blocked: '🔴 启动阻断拦截' };
+  badge.textContent = badgeMap[rep.level] || '待检';
+  title.textContent = rep.title;
+  sub.textContent = rep.subtitle;
+
+  for (const c of rep.checks) {
+    const icon = c.severity === 'ok' ? '✓ ' : c.severity === 'warn' ? '⚠ ' : '✕ ';
+    const pill = node('span', icon + c.label + '：' + c.detail, 'pf-pill ' + c.severity);
+    pills.append(pill);
+  }
+  for (const f of rep.quickFixes) {
+    const btn = node('button', '⚡ ' + f.label);
+    btn.onclick = () => applyQuickFix(f);
+    fixes.append(btn);
+  }
+  if (rep.level === 'blocked' && rows.length) {
+    const openGraphBtn = node('button', '⌖ 在冲突红线图谱中点掉红点');
+    openGraphBtn.onclick = () => el('graph-open').click();
+    fixes.append(openGraphBtn);
+  }
+
+  heroBtn.textContent = envBridge?.available ? '⚡ 一键挂载开玩' : '⚡ 一键采纳并导出方案';
+  heroBtn.disabled = !solution?.length || (envBridge?.available ? !!desktopState?.running : false);
+
+  const localCommits = loadLocalStore().commits[activeProfileName] || [];
+  const canDesktopBack = !!(desktopState?.good || (desktopState?.history && desktopState.history.length > 1));
+  backBtn.disabled = envBridge?.available ? (!canDesktopBack || !!desktopState?.running) : localCommits.length < 2;
+  el('portable-bisect-start').disabled = !solution || solution.length < 2;
+}
+
+function renderCommits() {
+  const box = el('commit-list'), counter = el('commit-count');
+  box.replaceChildren();
+  if (envBridge?.available && desktopState?.commits?.length) {
+    const commits = [...desktopState.commits].reverse();
+    counter.textContent = commits.length + ' 次原子提交';
+    for (const c of commits) {
+      const row = node('div', undefined, 'commit-row');
+      const left = node('div');
+      const tagText = c.key === desktopState.good ? '黄金锚点' : c.status === 'crashed' ? '曾闪退' : '快照';
+      const tag = node('span', tagText, 'commit-tag ' + (c.key === desktopState.good ? 'verified' : c.status === 'crashed' ? 'crashed' : ''));
+      left.append(tag, document.createTextNode(' ' + c.summary), node('small', `${c.time} · SHA ${c.key.slice(0, 8)}`));
+      const btn = node('button', c.key === desktopState.active ? '当前状态' : '秒级回退至此');
+      btn.disabled = c.key === desktopState.active || !!desktopState.running;
+      btn.onclick = () => envBridge.rollbackTo(c.key);
+      row.append(left, btn);
+      box.append(row);
+    }
+    return;
+  }
+  const commits = [...(loadLocalStore().commits[activeProfileName] || [])].reverse();
+  counter.textContent = commits.length + ' 次本地提交';
+  if (!commits.length) {
+    box.append(node('p', '调整模组保留偏好或采纳方案后，这里会自动记录每次原子提交以便一键回退。'));
+    return;
+  }
+  commits.forEach((c, idx) => {
+    const row = node('div', undefined, 'commit-row');
+    const left = node('div');
+    left.append(node('span', idx === 0 ? '最新' : '历史', 'commit-tag ' + (idx === 0 ? 'verified' : '')), document.createTextNode(' ' + c.summary), node('small', `${c.time} · ${c.count} 项模组`));
+    const btn = node('button', idx === 0 ? '当前生效' : '回退至此提交');
+    btn.disabled = idx === 0;
+    btn.onclick = () => restoreLocalSnap(c.snap, c.key);
+    row.append(left, btn);
+    box.append(row);
+  });
+}
+
+function restoreLocalSnap(snap, key = '') {
+  const store = loadLocalStore();
+  if (!snap) {
+    const list = store.commits[activeProfileName] || [];
+    if (list.length < 2) return;
+    list.pop();
+    snap = list[list.length - 1].snap;
+    store.profiles[activeProfileName] = snap;
+    saveLocalStore(store);
+  } else if (key) {
+    const list = store.commits[activeProfileName] || [];
+    const pos = list.findIndex(x => x.key === key);
+    if (pos >= 0) store.commits[activeProfileName] = list.slice(0, pos + 1);
+    store.profiles[activeProfileName] = snap;
+    saveLocalStore(store);
+  }
+  Object.assign(state, {
+    choices: structuredClone(snap.choices || []),
+    rules: structuredClone(snap.rules || []),
+    groups: snap.groups || '',
+    orderHint: snap.orderHint ? [...snap.orderHint] : undefined,
+    maps: [...(snap.maps || state.maps)]
+  });
+  rebuild();
+  status('已秒级回退到所选稳定提交。');
+}
+
+el('portable-rollback').onclick = () => {
+  if (envBridge?.available) el('env-back').click();
+  else restoreLocalSnap(null);
+};
+el('hero-adopt-export').onclick = () => {
+  if (envBridge?.available) envBridge.quickStart();
+  else {
+    if (lastPreflight?.syncedMaps?.length) state.maps = [...lastPreflight.syncedMaps];
+    recordLocalCommit(`采纳推荐方案 · 锁定 ${solution?.length || 0} 项模组`);
+    exportDeterministicLock();
+  }
+};
+
+// Multi-Profile Switcher & Cloning
+function switchLocalProfile(targetName) {
+  const prevName = activeProfileName;
+  if (rows.length && prevName !== targetName) {
+    const store = loadLocalStore();
+    store.profiles[prevName] = {
+      choices: structuredClone(state.choices),
+      rules: structuredClone(state.rules),
+      groups: state.groups,
+      orderHint: state.orderHint,
+      maps: [...state.maps],
+      active: [...(solution || state.active)],
+      version: state.version
+    };
+    saveLocalStore(store);
+  }
+  activeProfileName = targetName;
+  refreshProfileSelect(desktopState?.profiles);
+  if (envBridge?.available) {
+    envBridge.switchProfile(targetName);
+    return;
+  }
+  const saved = loadLocalStore().profiles[targetName];
+  if (saved) {
+    Object.assign(state, {
+      choices: structuredClone(saved.choices || []),
+      rules: structuredClone(saved.rules || []),
+      groups: saved.groups || '',
+      orderHint: saved.orderHint,
+      maps: [...(saved.maps || [])],
+      active: saved.active?.length ? [...saved.active] : state.active
+    });
+  } else {
+    Object.assign(state, { choices: [], rules: [], groups: '', orderHint: undefined });
+  }
+  rebuild();
+  status('已切换至独立配置流派：' + targetName);
+}
+
+el('portable-profile').onchange = e => switchLocalProfile(e.target.value);
+el('profile-new').onclick = () => {
+  const target = prompt('输入新配置流派名称（不同流派的配置与存档完全隔离）：', '纯净生存流')?.trim();
+  if (!target) return;
+  const store = loadLocalStore();
+  if (!(target in store.profiles)) { store.profiles[target] = null; saveLocalStore(store); }
+  activeProfileName = target;
+  refreshProfileSelect(desktopState?.profiles);
+  if (envBridge?.available) envBridge.createProfile(target, null);
+  else { Object.assign(state, { choices: [], rules: [], groups: '', orderHint: undefined }); rebuild(); }
+};
+el('profile-clone').onclick = () => {
+  const target = prompt('将当前组合克隆为新流派名称：', activeProfileName + ' · 副本')?.trim();
+  if (!target) return;
+  const store = loadLocalStore();
+  store.profiles[target] = {
+    choices: structuredClone(state.choices),
+    rules: structuredClone(state.rules),
+    groups: state.groups,
+    orderHint: state.orderHint ? [...state.orderHint] : undefined,
+    maps: [...state.maps],
+    active: [...(solution || state.active)],
+    version: state.version
+  };
+  saveLocalStore(store);
+  const from = activeProfileName;
+  activeProfileName = target;
+  refreshProfileSelect(desktopState?.profiles);
+  if (envBridge?.available) envBridge.createProfile(target, from);
+  else { recordLocalCommit(`克隆自「${from}」`); rebuild(); }
+};
+
 function renderRows() {
   const q=el('search').value.toLowerCase(), choices=new Map(state.choices);
   const out=document.createDocumentFragment();
-  for(const r of rows.filter(r=>(r.id+' '+r.name).toLowerCase().includes(q))) {
+  const selected=new Set(solution||[]), mode=el('filter').value;
+  const filtered=rows.filter(r=>{
+    if(!(r.id+' '+r.name).toLowerCase().includes(q))return false;
+    if(mode==='all')return true;
+    if(!solution)return false;
+    return mode==='in'?selected.has(r.id):mode==='out'?!selected.has(r.id):selected.has(r.id)!==!!r.on;
+  });
+  el('library-count').textContent=filtered.length===rows.length?rows.length+' 个模组':filtered.length+' / '+rows.length+' 个模组';
+  el('empty-list').hidden=rows.length>0;el('no-match').hidden=!rows.length||!!filtered.length;
+  const autoSet = new Set(lastSolve?.autoDeps || []);
+  for(const r of filtered) {
     const tr=node('tr'), td=node('td'), title=node('button',r.name,'mod');
-    title.setAttribute('aria-pressed',String(focus===r.id));
-    title.onclick=()=>{focus=r.id;renderRows();renderEdges();};
-    td.append(title,node('span',r.id+(r.on?' · 原已启用':'')+(r.problem?' · '+r.problem:''),'id'));
+    title.title='查看 '+r.id+' 的关系';title.onclick=()=>openRelations(r.id);
+    td.append(title,node('span',r.id+(r.modVersion?' v'+r.modVersion:'')+(r.on?' · 原已启用':'')+(r.problem?' · '+r.problem:''),'id'));
     const cell=node('td'), s=node('select');s.setAttribute('aria-label',r.id+' 保留设置');
     for(const [key,label] of Object.entries(levels))s.add(new Option(label,key));
     s.value=choices.get(r.id)||'auto';
-    s.onchange=()=>{const map=new Map(state.choices);map.set(r.id,s.value);state.choices=[...map];invalidate();};
-    cell.append(s);tr.append(td,cell);out.append(tr);
+    s.onchange=()=>{const map=new Map(state.choices);map.set(r.id,s.value);state.choices=[...map];recordLocalCommit(`${r.name} 设为「${levels[s.value]}」`);solve();const next=Array.from(el('mods').querySelectorAll('select')).find(sel=>sel.getAttribute('aria-label')===r.id+' 保留设置');(next||el('filter')).focus({preventScroll:true});};
+    const kept=selected.has(r.id);
+    const labelText=r.missing?'缺文件':!solution?'待定':kept?(autoSet.has(r.id)?'自动补全前置':r.on?'保留':'新增'):(r.on?'自动移出':'未入选');
+    const st=node('td',labelText,'decision');
+    if(kept)st.classList.add('included');if(r.missing||(!kept&&r.on&&solution))st.classList.add('removed');
+    cell.append(s);tr.append(td,cell,st);out.append(tr);
   }
   el('mods').replaceChildren(out);
 }
 function renderEdges() {
   const r=rows.find(r=>r.id===focus), box=el('edges');box.replaceChildren();
-  el('focus').textContent=r?r.name+' · 关系':'关系详情';
+  el('focus').textContent=r?r.name+' · 关系与覆盖详情':'关系详情';
   if(!r){box.textContent='先读取模组目录或载入示例。';return;}
   box.append(node('div',r.source,'id'));
   if(r.problem)box.append(node('p',r.problem,'warning'));
@@ -269,31 +2025,44 @@ function renderEdges() {
     card.append(jump(e.from),node('span',e.type==='clashes'?' ── 互斥 ── ':' ─ '+relations[e.type]+' → '),jump(e.to),node('small',e.source));box.append(card);
   }
   for(const [other,paths] of overlaps(focus)){
-    const group=node('details'),summary=node('summary',other+' · '+paths.length+' 条同名 media 文件');
-    group.append(summary,node('p','相同游戏路径可能发生覆盖。是否影响玩法需要测试。'),node('div',paths.join('\n'),'paths'));
+    const group=node('details'),summary=node('summary',other+' · 展开底层文件覆盖树（'+paths.length+' 个文件）');
+    group.append(summary,node('p','后加载模组将覆盖以下同路径资源：'),node('div',paths.join('\n'),'paths'));
     box.append(group);
   }
 }
 function renderRules(){
   const box=el('manual');box.replaceChildren();
-  state.rules.forEach((r,i)=>{const line=node('div',r.from+' '+relations[r.type]+' '+r.to,'rule'),del=node('button','移除');del.onclick=()=>{state.rules.splice(i,1);rebuild();};line.append(del);box.append(line);});
+  state.rules.forEach((r,i)=>{const line=node('div',r.from+' '+relations[r.type]+' '+r.to,'rule'),del=node('button','移除');del.onclick=()=>{state.rules.splice(i,1);recordLocalCommit('移除手动规则');rebuild();};line.append(del);box.append(line);});
 }
 el('addRule').onclick=()=>{
   const from=el('left').value.trim(),to=el('right').value.trim(),type=el('ruleType').value;
   if(!rows.some(r=>r.id===from)||!rows.some(r=>r.id===to)||from===to){status('请选择两个不同的模组 ID。');return;}
   if(!state.rules.some(r=>r.from===from&&r.to===to&&r.type===type))state.rules.push({from,to,type});
-  focus=from;rebuild();
+  focus=from;recordLocalCommit(`添加规则：${from} ${relations[type]} ${to}`);rebuild();
 };
 el('version').oninput=e=>{state.version=e.target.value.trim();rebuild();};
 el('search').oninput=renderRows;
-el('groups').oninput=e=>{state.groups=e.target.value;invalidate();};
-function reset(){generation++;state=empty();el('search').value='';}
-el('clear').onclick=()=>{if(!rows.length||confirm('清空当前工作台？已导出的文件仍可恢复。')){reset();rebuild();}};
+el('filter').onchange=renderRows;
+el('groups').oninput=e=>{state.groups=e.target.value;invalidate();renderRows();status('正在更新玩法要求…');recalcTimer=setTimeout(solve,220);};
+function reset(){monitor?.reset();generation++;el('filter').value='all';state=empty();el('search').value='';portableBisect=null;}
+el('clear').onclick=()=>{if(!rows.length||confirm('清空当前工作台？已导出的锁文件与提交仍可恢复。')){el('settings').close();reset();rebuild();}};
 el('demo').onclick=()=>{
   if(rows.length&&!confirm('用示例替换当前工作台？'))return;
-  reset();state.label='虚构示例';state.active=['Core','RoadA','RoadB'];
-  state.infos=['Core','RoadA','RoadB','Survival'].map((id,i)=>({path:'示例/mods/'+id+'/mod.info',text:'id='+id+'\nname='+['公共框架','公路车辆 A','公路车辆 B','生存扩展'][i]+(['','\nrequire=Core\nincompatible=RoadB','\nrequire=Core','\nrequire=Core'][i])}));
-  state.choices=[['RoadA','high'],['RoadB','low']];rebuild();
+  reset();state.label='车辆与骨骼覆盖示例';state.active=['RoadA','RoadB','HDModel','TacAnim'];
+  state.infos=[
+    {path:'示例/mods/Core/mod.info',text:'id=Core\nname=公共车辆前置框架\nmodversion=1.4.0'},
+    {path:'示例/mods/RoadA/mod.info',text:'id=RoadA\nname=肯塔基重型装甲车包\nmodversion=2.1\nrequire=Core\nincompatible=RoadB'},
+    {path:'示例/mods/RoadB/mod.info',text:'id=RoadB\nname=复古跑车扩展包\nmodversion=1.8\nrequire=Core'},
+    {path:'示例/mods/HDModel/mod.info',text:'id=HDModel\nname=高清人物模型美化\nmodversion=3.0'},
+    {path:'示例/mods/TacAnim/mod.info',text:'id=TacAnim\nname=战术持枪动作包\nmodversion=1.2'}
+  ];
+  state.paths=[
+    '示例/mods/HDModel/media/anims_x/bob/skeleton_aim.anim',
+    '示例/mods/TacAnim/media/anims_x/bob/skeleton_aim.anim'
+  ];
+  state.choices=[['RoadA','high'],['RoadB','low']];
+  rebuild();
+  recordLocalCommit('载入车辆互斥与骨骼动作示例');
 };
 async function readInput(input,fn){
   const files=Array.from(input.files), ticket=generation;input.value='';
@@ -306,7 +2075,7 @@ el('folder').onchange=e=>readInput(e.target,async(files,current)=>{
   const infos=[];
   for(const f of metas)infos.push({path:f.webkitRelativePath||f.name,text:await f.text()});
   if(!current())return;
-  if(state.native||state.label==='虚构示例')reset();
+  if(state.native||state.label.includes('示例'))reset();
   const root=infos[0].path.split('/')[0];
   const prefix=root+'/';
   const repeated=state.infos.some(f=>f.path.startsWith(prefix));
@@ -322,62 +2091,327 @@ el('folder').onchange=e=>readInput(e.target,async(files,current)=>{
   }
   const rebase=p=>selectedRoot+p.slice(root.length);
   state.infos=state.infos.concat(infos.map(f=>({...f,path:rebase(f.path)})));
-  state.paths=(state.paths||[]).concat(files.map(f=>f.webkitRelativePath).filter(p=>/\/media\//i.test(p)).map(rebase));
-  state.label='本地模组目录';rebuild();
+  state.paths=(state.paths||[]).concat(files.map(f=>f.webkitRelativePath).filter(p=>/\/media\/|\.(?:jar|class)$/i.test(p)).map(rebase));
+  state.label='本地模组目录';rebuild();recordLocalCommit('扫描导入模组目录');
 });
 el('profile').onchange=e=>readInput(e.target,async([file],current)=>{
   const p=parseProfile(await file.text());if(!current())return;
-  if(state.native||state.label==='虚构示例')reset();
-  state.active=[...new Set(p.order)];state.maps=p.maps;state.label='本地配置 · '+file.name;rebuild();
+  if(state.native||state.label.includes('示例'))reset();
+  state.active=[...new Set(p.order)];state.maps=p.maps;state.label='本地配置 · '+file.name;rebuild();recordLocalCommit('导入配置 ' + file.name);
 });
+
 function omission(r,selected,choices) {
   if(choices.get(r.id)==='off')return '手动禁用';
   if(r.problem)return r.problem;
   const missing=r.requires.filter(id=>!selected.has(id));
-  if(missing.length)return '需要 '+missing.join('、')+'，依赖未入选';
+  if(missing.length)return '缺少前置框架：'+missing.join('、');
   const conflict=rows.find(o=>selected.has(o.id)&&(o.clashes.includes(r.id)||r.clashes.includes(o.id)));
-  if(conflict)return '与已选 '+conflict.id+' 互斥';
+  if(conflict)return '与已保留的「'+conflict.name+'」功能互斥';
   if(r.on||['high','medium','low'].includes(choices.get(r.id))){
     const cycle=arrange(rows,new Set([...selected,r.id])).cycle;
-    if(cycle)return '顺序成环 · '+cycle.join(' → ');
-    return '按组合优先级落选';
+    if(cycle)return '加载顺序死锁成环 · '+cycle.join(' → ');
+    return '按优先级自动裁决落选';
   }
-  return '原未启用，也未被偏好或依赖要求';
+  return '原未启用，也非所选模组的前置依赖';
 }
-el('solve').onclick=()=>{
-  invalidate();if(!rows.length){status('请先读取模组目录或载入示例。');return;}
+
+function solve(){
+  invalidate(false);if(!rows.length){renderReadiness();status('请先读取模组目录、导入锁文件或载入示例。');return;}
   const choices=new Map(state.choices), groups=state.groups.split(/\r?\n/).map(splitIds).filter(g=>g.length);
-  const res=plan(rows,choices,groups);
-  if(!res.best){status(res.cutoff?'搜索达到上限，尚未找到可行组合。':'条件无解 · '+res.reason);return;}
-  solution=res.best.order;const selected=new Set(solution);
+  const res=plan(rows,choices,groups);lastSolve=res;
+  monitor?.say('约束求解 '+res.visits+' 分支 · 发现 '+res.feasibleCount+' 个可行解');
+  if(!res.best){
+    renderRows();renderReadiness();updateGraph();
+    status(res.cutoff?'搜索达到时间上限，尚未找到可行组合。':'阻断拦截 · '+res.reason);
+    return;
+  }
+  if(state.orderHint?.length){
+    const rank=new Map(state.orderHint.map((id,i)=>[id,i]));
+    const ordered=[...rows].sort((a,b)=>(rank.get(a.id)??Infinity)-(rank.get(b.id)??Infinity));
+    solution=arrange(ordered,new Set(res.best.order)).order;
+  } else {
+    solution=arrange(rows,new Set(res.best.order),{smartOrder:true,choices}).order;
+  }
+  renderPlan();
+}
+el('solve').onclick=solve;
+
+function stepOrder(i,offset){
+  const j=i+offset;
+  if(!solution||j<0||j>=solution.length)return;
+  const previous=solution[Math.min(i,j)],following=solution[Math.max(i,j)];
+  const before=rows.find(r=>r.id===previous),after=rows.find(r=>r.id===following);
+  if(after.requires.includes(previous)||after.after.includes(previous)||before.before.includes(following)){
+    el('move-note').textContent=before.name+'（'+previous+'）是前置依赖，必须在 '+after.name+'（'+following+'）之前加载。';return;
+  }
+  [solution[i],solution[j]]=[solution[j],solution[i]];
+  state.orderHint=[...solution];
+  recordLocalCommit(`微调加载顺序：移动 ${rows.find(r=>r.id===solution[j])?.name || solution[j]}`);
+  renderPlan();
+  el('result').querySelectorAll('ol li')[j]?.querySelector('button:not(:disabled)')?.focus({preventScroll:true});
+}
+
+function renderPlan(){
+  const selected=new Set(solution),choices=new Map(state.choices),by=new Map(rows.map(r=>[r.id,r]));
   const missing=rows.filter(r=>r.missing&&r.on&&choices.get(r.id)!=='off');
-  status((res.cutoff?'可行候选，搜索达到上限':'已找到当前规则下的最优组合')+' · 入选 '+solution.length+' 项 · 排除 '+(rows.length-solution.length)+' 项');
-  const box=el('result'), list=node('ol');solution.forEach(id=>list.append(node('li',id)));
-  box.append(node('h3','加载顺序'),list);
-  const skipped=node('ul');for(const r of rows)if(!selected.has(r.id))skipped.append(node('li',r.id+' · '+omission(r,selected,choices)));
-  if(skipped.childElementCount)box.append(node('h3','未启用及原因'),skipped);
-  if(missing.length)box.append(node('p','原配置有 '+missing.length+' 项找不到文件。补充目录或明确设为禁用后可导出。','warning'));
+  const added=solution.filter(id=>!by.get(id).on).length, removed=rows.filter(r=>r.on&&!selected.has(r.id)).length;
+  const autoCount=(lastSolve?.autoDeps||[]).length;
+  status((lastSolve.cutoff?'候选组合（达上限）':'零报错可启动顺序')+' · 启用 '+solution.length+' 项'+(autoCount?`（含自动补全前置 ${autoCount} 项）`:'')+' · 新增 '+added+' · 移出 '+removed);
+  renderRows();renderReadiness();updateGraph();
+  const box=el('result'),list=node('ol');box.replaceChildren();
+
+  // Equal-priority conflict arbitration card (only shown when algorithm cannot break tie)
+  if(lastSolve.alternative && lastSolve.tieInfo){
+    const {onlyA, onlyB, reason} = lastSolve.tieInfo;
+    const group=node('section', undefined, 'tie-choice');
+    group.append(node('strong','⚖ 发现同级功能互斥，需要您二选一：'), node('p', reason));
+    for(const [take,drop] of [[onlyA,onlyB],[onlyB,onlyA]]){
+      const btn=node('button','保留「'+take.map(id=>by.get(id)?.name||id).join('、')+'」');
+      btn.onclick=()=>{
+        const prefs=new Map(state.choices);
+        take.forEach(id=>prefs.set(id,'must'));drop.forEach(id=>prefs.set(id,'off'));
+        state.choices=[...prefs];
+        recordLocalCommit('裁决同级冲突：保留 ' + take.join('、'));
+        solve();
+      };
+      group.append(btn);
+    }
+    box.append(group);
+  }
+
+  // Semantic down-projected conflict & override summary (intent exposed, raw file paths hidden by default)
+  const semanticList = summarizeSemanticOverlaps(solution, rows, overlaps, choices);
+  if(semanticList.length){
+    const details=node('details');
+    const needAction = semanticList.filter(s => s.canSwap || s.highRisk).length;
+    details.open = needAction > 0;
+    details.append(node('summary', `覆盖语义报告（${semanticList.length} 组功能重叠${needAction ? ` · ${needAction} 项建议关注` : ' · 已按最优顺序排列'}）`));
+    for(const item of semanticList){
+      const card = node('div', undefined, 'semantic-card ' + item.risk);
+      card.append(node('strong', item.headline), node('p', item.advice));
+      const actions = node('div', undefined, 'semantic-actions');
+      if (item.canSwap) {
+        const swapBtn = node('button', `⚡ 一键保留「${by.get(item.recommended)?.name || item.recommended}」的覆盖权`);
+        swapBtn.onclick = () => applyQuickFix({ kind: 'swap_overrides', swaps: [item] });
+        actions.append(swapBtn);
+      }
+      const treeToggle = node('details');
+      treeToggle.append(
+        node('summary', `进阶：展开底层文件覆盖树（${item.count} 个文件）`),
+        node('div', item.files.join('\n'), 'paths')
+      );
+      card.append(actions, treeToggle);
+      details.append(card);
+    }
+    box.append(details);
+  }
+
+  solution.forEach((id,i)=>{
+    const row=by.get(id),li=node('li'),info=node('div'),buttons=node('div',undefined,'order-buttons');
+    const name=node('button',row.name,'mod');name.onclick=()=>openRelations(id);
+    info.append(name,node('small',(row.name===id?'':id)+(lastSolve.autoDeps?.includes(id)?' · 自动补全前置':'')));
+    for(const [offset,glyph,label] of [[-1,'↑','上移'],[1,'↓','下移']]){
+      const btn=node('button',glyph);btn.setAttribute('aria-label',label+' '+id);btn.title=label;btn.disabled=i+offset<0||i+offset>=solution.length;
+      btn.onclick=()=>stepOrder(i,offset);buttons.append(btn);
+    }
+    li.append(node('span',String(i+1),'position'),info,buttons);list.append(li);
+  });
+  box.append(node('h3','确定性加载顺序（上先下后 · 后者拥有同路径覆盖权）'),list);
+
+  if(!solution.length)box.append(node('p','选择想保留的模组并设置优先级，或读取原配置。'));
+  const note=node('div');note.id='move-note';note.setAttribute('role','status');box.append(note);
+  const skipped=rows.filter(r=>!selected.has(r.id)).sort((a,b)=>Number(b.on)-Number(a.on));
+  if(skipped.length){
+    const details=node('details'),ul=node('ul');details.open=skipped.length<=6;
+    details.append(node('summary','未入选模组及原因解释（'+skipped.length+'）'));
+    for(const r of skipped){const li=node('li');li.append(node('strong',r.name),node('span',omission(r,selected,choices)));ul.append(li);}
+    details.append(ul);box.append(details);
+  }
+  if(missing.length)box.append(node('p','原配置有 '+missing.length+' 项缺少本地文件。可通过「自动拉取缺失前置」补齐或设为禁用后导出。','warning'));
   el('export').disabled=!!missing.length||!solution.length;
-};
-async function download(name,data){
-  const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});
+  el('lock-export').disabled=!solution.length;
+}
+
+async function download(name,data,mime='application/json'){
+  const text = typeof data === 'string' ? data : JSON.stringify(data,null,2);
+  const blob=new Blob([text],{type:mime});
   try{
     if(window.showSaveFilePicker){const handle=await window.showSaveFilePicker({suggestedName:name});const out=await handle.createWritable();await out.write(blob);await out.close();}
     else {const a=node('a');a.download=name;a.href=URL.createObjectURL(blob);a.click();setTimeout(()=>URL.revokeObjectURL(a.href),30000);}
   }catch(e){if(e.name!=='AbortError')status('导出失败 · '+e.message);}
 }
+
+function buildPortableLock() {
+  const by = new Map(rows.map(r => [r.id, r]));
+  const choices = new Map(state.choices);
+  const workshop = { ...state.workshop };
+  for (const r of rows) {
+    const item = r.source.match(/(?:^|[\\/])108600[\\/](\d+)[\\/]/);
+    if (item) workshop[r.id] = item[1];
+  }
+  const packages = {};
+  for (const id of solution || []) {
+    const r = by.get(id);
+    packages[id] = {
+      name: r?.name || id,
+      modVersion: r?.modVersion || '',
+      workshop: workshop[id] || ''
+    };
+  }
+  const overrides = summarizeSemanticOverlaps(solution || [], rows, overlaps, choices).map(o => ({
+    winner: o.winner,
+    loser: o.loser,
+    domain: o.domain,
+    count: o.count
+  }));
+  const syncedMaps = computeSyncedMaps(solution || [], state.maps || [], overlaps);
+  return {
+    format: 'pz-portable-lock-1',
+    profileName: activeProfileName,
+    exportedAt: new Date().toISOString(),
+    game: { version: state.version },
+    order: [...(solution || [])],
+    maps: syncedMaps,
+    rules: state.rules,
+    intent: {
+      choices: state.choices,
+      groups: state.groups.split(/\r?\n/).map(splitIds).filter(g => g.length)
+    },
+    overrides,
+    packages
+  };
+}
+
+function exportDeterministicLock() {
+  if (!solution?.length) return;
+  if (envBridge?.available && desktopState?.active) {
+    envBridge.exportLock();
+    return;
+  }
+  download(`${activeProfileName}.pz-lock.json`, buildPortableLock());
+  status('已导出确定性环境锁文件（含精确顺序、版本号、地图清单与覆盖规则）。');
+}
+
+el('lock-export').onclick = exportDeterministicLock;
+el('lock-import').onchange = e => readInput(e.target, async ([f], current) => {
+  const raw = JSON.parse(await f.text());
+  if (!current()) return;
+  if (envBridge?.available && (raw.format === 'pz-share-1' || raw.format === 'pz-env-lock-1')) {
+    envBridge.importLock(raw);
+    return;
+  }
+  const lock = raw.format === 'pz-share-1' ? raw.lock : raw;
+  if (!lock || !Array.isArray(lock.order)) throw Error('锁文件格式不受支持');
+  if (lock.game?.version) state.version = lock.game.version;
+  state.active = [...lock.order];
+  state.orderHint = [...lock.order];
+  state.maps = Array.isArray(lock.maps) ? [...lock.maps] : state.maps;
+  state.rules = Array.isArray(lock.rules) ? [...lock.rules] : [];
+  state.choices = Array.isArray(lock.intent?.choices) ? [...lock.intent.choices] : lock.order.map(id => [id, 'must']);
+  state.groups = Array.isArray(lock.intent?.groups) ? lock.intent.groups.map(g => g.join(',')).join('\n') : '';
+  if (lock.packages) {
+    for (const [id, pkg] of Object.entries(lock.packages)) {
+      if (pkg?.workshop) state.workshop[id] = pkg.workshop;
+    }
+  }
+  state.label = '导入环境锁 · ' + (raw.profileName || lock.profileName || f.name);
+  rebuild();
+  recordLocalCommit('导入确定性锁文件：' + f.name);
+  const missingWs = lock.order.filter(id => !rows.some(r => r.id === id && !r.missing)).map(id => `${id}${lock.packages?.[id]?.workshop ? ` (Workshop ${lock.packages[id].workshop})` : ''}`);
+  status(missingWs.length
+    ? `锁文件已导入，尚缺 ${missingWs.length} 个模组包：${missingWs.slice(0, 4).join('、')}（使用本机环境服务可一键同步下载）`
+    : `确定性环境锁已完整还原（${lock.order.length} 项模组），可直接开玩！`);
+});
+
+// Crash Log Pinpointer & Portable Auto-Bisect Assistant
+el('log-file').onchange = e => readInput(e.target, async ([file], current) => {
+  const text = await file.text();
+  if (!current()) return;
+  const res = analyzeCrashLogText(text, rows, solution || state.active);
+  lastLogClues = res.suspects;
+  const box = el('log-result');
+  box.replaceChildren();
+  const by = new Map(rows.map(r => [r.id, r]));
+  if (res.suspects.length) {
+    const top = res.suspects[0];
+    const topName = by.get(top)?.name || top;
+    const card = node('div', undefined, 'semantic-card high');
+    card.append(
+      node('strong', `⚡ 崩溃日志秒级定位：首报错指向「${topName}」（${top}）`),
+      node('p', '关联嫌疑排序：' + res.suspects.map(id => `${by.get(id)?.name || id}`).join(' → '))
+    );
+    const actions = node('div', undefined, 'semantic-actions');
+    const disableBtn = node('button', `一键禁用「${topName}」并重排`);
+    disableBtn.className = 'primary-pick';
+    disableBtn.onclick = () => applyQuickFix({ kind: 'disable_mod', ids: [top] });
+    actions.append(disableBtn);
+    if (res.firstError?.text) {
+      const trace = node('details');
+      trace.append(node('summary', `查看崩溃栈摘要（第 ${res.firstError.line} 行）`), node('div', res.firstError.text, 'paths'));
+      card.append(actions, trace);
+    } else {
+      card.append(actions);
+    }
+    box.append(card);
+  } else {
+    box.append(node('p', res.fatal ? '日志检测到运行异常，但栈内未直接指名模组，请点击「启动引导式二分排查」在数步内定位元凶。' : '未在日志中发现致命 Lua/Java 崩溃栈。'));
+  }
+});
+
+function renderPortableBisect() {
+  const box = el('portable-bisect-status');
+  const passBtn = el('portable-bisect-pass'), failBtn = el('portable-bisect-fail'), expBtn = el('portable-bisect-export');
+  box.replaceChildren();
+  if (!portableBisect) {
+    passBtn.hidden = failBtn.hidden = expBtn.hidden = true;
+    return;
+  }
+  const by = new Map(rows.map(r => [r.id, r]));
+  if (!portableBisect.next) {
+    passBtn.hidden = failBtn.hidden = expBtn.hidden = true;
+    const names = portableBisect.culprits.map(id => `${by.get(id)?.name || id}（${id}）`).join(' + ');
+    const card = node('div', undefined, 'semantic-card high');
+    card.append(node('strong', '🎯 二分排查完成！已锁定冲突源：' + names));
+    const btn = node('button', '一键禁用该元凶模组并恢复正常配置', 'primary-pick');
+    btn.onclick = () => { const c = [...portableBisect.culprits]; portableBisect = null; renderPortableBisect(); applyQuickFix({ kind: 'disable_mod', ids: c }); };
+    card.append(btn);
+    box.append(card);
+    return;
+  }
+  passBtn.hidden = failBtn.hidden = expBtn.hidden = false;
+  const est = Math.max(1, Math.ceil(Math.log2(portableBisect.candidates.length)));
+  box.append(node('p', `第 ${portableBisect.step} 轮二分排查（预计剩余 ${est} 轮）· 嫌疑池已缩至 ${portableBisect.candidates.length} 项 · 本轮启用 ${portableBisect.next.length} 个模组（含必要前置）。导出本轮测试 default.txt 进游戏验证后，点击上方结果按钮：`));
+}
+el('portable-bisect-start').onclick = () => {
+  if (!solution || solution.length < 2) return;
+  portableBisect = createPortableBisect(solution, rows, lastLogClues);
+  renderPortableBisect();
+};
+el('portable-bisect-pass').onclick = () => { portableBisect?.feedback(false); renderPortableBisect(); };
+el('portable-bisect-fail').onclick = () => { portableBisect?.feedback(true); renderPortableBisect(); };
+el('portable-bisect-export').onclick = () => {
+  if (!portableBisect?.next) return;
+  const ver = state.version || '42.22';
+  const useSlash = !ver.startsWith('41.') && Number(ver.split('.')[1] || 0) < 22;
+  const prefix = useSlash ? '\\' : '';
+  const maps = computeSyncedMaps(portableBisect.next, state.maps || [], overlaps);
+  const txt = 'VERSION = 1,\n\nmods\n{\n' + portableBisect.next.map(id => `    mod = ${prefix}${id},\n`).join('') + '}\n\nmaps\n{\n' + maps.map(m => `    map = ${m},\n`).join('') + '}\n';
+  download(`default-bisect-step-${portableBisect.step}.txt`, txt, 'text/plain');
+};
+
 el('export').onclick=()=>{
   if(!solution||el('export').disabled)return;
   const enabled=new Set(solution),off=rows.map(r=>r.id).filter(id=>!enabled.has(id));
   const order=[...solution],workshop={...state.workshop};
   for(const r of rows){const item=r.source.match(/(?:^|[\\/])108600[\\/](\d+)[\\/]/);if(item)workshop[r.id]=item[1];}
-  download('pz-planned-profile.json',{name:'规划组合',kind:'zomboid',list:[...order.map(i=>'+'+i),...off.map(i=>'-'+i)].join('\n')+'\n',order,workshop,maps:state.maps});
+  const maps = computeSyncedMaps(order, state.maps || [], overlaps);
+  download('pz-planned-profile.json',{name:activeProfileName,kind:'zomboid',list:[...order.map(i=>'+'+i),...off.map(i=>'-'+i)].join('\n')+'\n',order,workshop,maps});
 };
 el('save').onclick=()=>download('pz-planner-workspace.json',{format:'pz-planner-1',state});
 const strings=x=>Array.isArray(x)&&x.every(v=>typeof v==='string');
 function valid(s){
   return s && typeof s.label==='string'&&typeof s.version==='string'&&typeof s.groups==='string'&&
-    (s.paths===undefined||strings(s.paths))&&strings(s.active)&&strings(s.maps)&&Array.isArray(s.infos)&&s.infos.every(f=>typeof f?.path==='string'&&typeof f.text==='string')&&
+    (s.orderHint===undefined||strings(s.orderHint))&&(s.paths===undefined||strings(s.paths))&&strings(s.active)&&strings(s.maps)&&Array.isArray(s.infos)&&s.infos.every(f=>typeof f?.path==='string'&&typeof f.text==='string')&&
     Array.isArray(s.choices)&&s.choices.every(p=>Array.isArray(p)&&typeof p[0]==='string'&&Object.hasOwn(levels,p[1]))&&
     Array.isArray(s.rules)&&s.rules.every(r=>typeof r?.from==='string'&&typeof r.to==='string'&&Object.hasOwn(relations,r.type))&&
     (s.native===null||Array.isArray(s.native)&&s.native.every(r=>typeof r?.id==='string'&&typeof r.name==='string'&&typeof r.source==='string'&&Object.keys(relations).every(k=>strings(r[k]))))&&
@@ -385,11 +2419,79 @@ function valid(s){
 }
 el('restore').onchange=e=>readInput(e.target,async([f],current)=>{
   const data=JSON.parse(await f.text());if(data.format!=='pz-planner-1'||!valid(data.state))throw Error('工作台格式无效');
-  if(current()){reset();state=data.state;rebuild();}
+  if(current()){el('settings').close();reset();state=data.state;rebuild();recordLocalCommit('恢复工作台快照');}
 });
 if(window.parent!==window)window.addEventListener('message',e=>{
   if(e.source!==window.parent||e.origin!==location.origin||e.data?.type!=='pz-planner-library')return;
   if(valid(e.data.state)){reset();state=e.data.state;rebuild();}
 });
+function loadAtlasExample(){
+  reset();Object.assign(state,atlasExample(),{label:'大型依赖与冲突图谱示例'});rebuild();recordLocalCommit('载入 48 模组图谱示例');
+}
+el('atlas-demo').onclick=()=>{
+  if(!rows.length||confirm('用图谱示例替换当前工作台？')){el('settings').close();loadAtlasExample();}
+};
+refreshProfileSelect();
 rebuild();
+
+envBridge = connectEnvironment({
+  library(s,preserve,useSaved){
+    const old=state;
+    reset();
+    const profile=parseProfile(s.profile);
+    state.infos=s.infos;state.paths=s.paths||[];state.version=s.build.version;state.label='本机 Steam · Build '+s.build.build;
+    state.active=useSaved&&s.state.active?s.state.order:profile.order;
+    if(!s.state.active&&s.build.version.startsWith("42.")&&!state.active.includes("PZPlannerMenu"))state.active=[...state.active,"PZPlannerMenu"];
+    state.maps=useSaved&&s.state.active?s.state.maps:profile.maps;
+    if(preserve)Object.assign(state,{choices:old.choices,rules:old.rules,groups:old.groups,orderHint:old.orderHint,active:old.active,maps:old.maps});
+    else if(useSaved&&s.state.active){
+      state.rules=s.state.rules;state.choices=s.state.intent?.choices||[];
+      state.groups=(s.state.intent?.groups||[]).map(g=>g.join(',')).join('\n');state.orderHint=s.state.order;
+    }
+    rebuild();
+  },
+  draft(){
+    if(lastSolve?.alternative)throw Error('存在同级功能互斥，请先在右侧「二选一」卡片中选择保留哪一个。');
+    if(!solution?.length||!lastSolve?.best)throw Error('当前存在阻断冲突，请先点击上方一键修复解除阻断。');
+    const choices = new Map(state.choices);
+    const overrides = summarizeSemanticOverlaps(solution, rows, overlaps, choices).map(o => ({
+      winner: o.winner, loser: o.loser, domain: o.domain, count: o.count
+    }));
+    const syncedMaps = computeSyncedMaps(solution, state.maps || [], overlaps);
+    return {
+      version:state.version,
+      order:solution,
+      maps:syncedMaps,
+      rules:state.rules,
+      overrides,
+      intent:{choices:state.choices,groups:state.groups.split(/\r?\n/).map(splitIds).filter(g=>g.length)},
+      sources:Object.fromEntries(rows.map(r=>[r.id,r.source]))
+    };
+  },
+  parents(id){
+    return [...new Set(rows.filter(r=>r.requires.includes(id)).map(r=>r.source.match(/108600\/(\d+)\//)?.[1]).filter(Boolean))];
+  },
+  missingIds(){
+    const by=new Map(rows.map(r=>[r.id,r])),choices=new Map(state.choices),seen=new Set(),missing=[];
+    function visit(id){
+      if(seen.has(id)||choices.get(id)==='off')return;
+      seen.add(id);const r=by.get(id);
+      if(!r||r.missing){missing.push(id);return;}
+      r.requires.forEach(visit);
+    }
+    for(const r of rows)if(r.on||['must','high','medium','low'].includes(choices.get(r.id)))visit(r.id);
+    return missing;
+  },
+  saveLock:download,
+  onState(s){
+    desktopState = s;
+    if (s.name) activeProfileName = s.name;
+    refreshProfileSelect(s.profiles);
+    renderReadiness();
+    renderCommits();
+  },
+  disableMods(ids){
+    applyQuickFix({ kind: 'disable_mod', ids });
+  }
+});
 </script></body></html>

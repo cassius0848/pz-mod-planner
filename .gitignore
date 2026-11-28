@@ -6,3 +6,5 @@
 /research/previous/*
 !/research/previous/pz-priority-harness.py
 __pycache__/
+
+/environments/

@@ -34,7 +34,8 @@ export function makeRows(infos, active, version) {
     if(min&&compare(version,min)<0)problem='需要游戏 '+min+' 或更高版本';
     if(max&&compare(version.split('.').slice(0,max.split('.').length).join('.'),max)>0)problem='超出游戏版本上限 '+max;
     const related = (...keys) => [...new Set(keys.flatMap(key => splitIds(f.get(key))))];
-    const row={id:v.id,name:f.get('name')||v.id,requires:splitIds(f.get('require')),clashes:related('incompatible','incompatiblemods'),after:related('loadmodafter','loadafter'),before:related('loadmodbefore','loadbefore'),source:v.path,problem,on:active.includes(v.id)};
+    const modVersion = f.get('modversion') || '';
+    const row={id:v.id,name:f.get('name')||v.id,modVersion,requires:splitIds(f.get('require')),clashes:related('incompatible','incompatiblemods'),after:related('loadmodafter','loadafter'),before:related('loadmodbefore','loadbefore'),source:v.path,problem,on:active.includes(v.id)};
     if(result.has(v.id)){row.problem='同一 ID 有多份安装，需要确认实际来源';row.source=result.get(v.id).source+' / '+row.source;}
     result.set(v.id,row);
   }

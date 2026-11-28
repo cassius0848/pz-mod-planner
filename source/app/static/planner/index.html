@@ -1,8 +1,94 @@
 <!doctype html>
-<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>组合规划 · Project Zomboid</title><link rel="stylesheet" href="planner.css"></head>
-<body><header><div><small>PROJECT ZOMBOID</small><h1>模组组合规划器</h1></div><button id="demo">载入示例</button></header>
-<main><section><h2>模组库</h2><div class="controls"><label>目标游戏版本（请核对）<input id="version" value="41.78.16" placeholder="41.78.16"></label><label>添加模组文件夹<input type="file" id="folder" webkitdirectory multiple></label><label>读取已启用配置<input type="file" id="profile" accept=".txt"></label></div><p id="source">选择 Workshop 的 108600 目录或本地 mods 目录。可分次添加不同目录。default.txt 用于识别原有组合。</p><button id="clear">清空工作台</button></section>
-<section><h2>保留偏好与关系</h2><div class="controls"><label>查找名称或 ID<input id="search" type="search"></label><label>玩法替代组（每行至少启用一个 ID）<textarea id="groups" placeholder="VehiclePackA, VehiclePackB"></textarea></label></div>
-<details><summary>添加手动规则</summary><div class="controls"><label>模组 ID<input id="left" list="ids"></label><label>关系<select id="ruleType"><option value="clashes">与之互斥</option><option value="requires">需要</option><option value="after">在其后加载</option></select></label><label>目标 ID<input id="right" list="ids"></label><button id="addRule">添加规则</button></div><div id="manual"></div></details>
-<datalist id="ids"></datalist><div class="catalog"><div class="scroll"><table><thead><tr><th>模组 / 查看关系</th><th>保留设置</th></tr></thead><tbody id="mods"></tbody></table></div><aside><h3 id="focus">关系详情</h3><div id="edges">点击模组名称查看关系和证据。</div></aside></div></section>
-<section><h2>组合与加载顺序</h2><p>先满足必选、禁用、版本、依赖和互斥规则，再依次保留高、中、低优先级与原有模组，最后尽量少新增。声明之外的 Lua 和存档兼容性仍需进游戏验证。</p><div class="controls"><button class="primary" id="solve">计算组合</button><button id="export" disabled>导出 PZMM 配置</button><button id="save">保存规划工作台</button><label>恢复工作台<input id="restore" type="file" accept=".json"></label></div><div id="status" role="status"></div><div id="result"></div></section></main><script type="module" src="ui.mjs"></script></body></html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>组合规划 · Project Zomboid</title>
+<link rel="stylesheet" href="planner.css">
+</head>
+<body><main class="planner-home">
+<header class="plan-header"><div><h1>模组声明式环境与组合规划器</h1><p>把确定性留给算法，把容错率留给文件系统，把一键开玩留给玩家。</p></div><div class="header-actions"><button id="graph-open" disabled>查看主干与冲突图谱</button><button id="workspace-options">工作台选项</button></div></header>
+<section class="imports" aria-label="配置隔离与模组来源">
+<label class="version">配置流派 <select id="portable-profile" aria-label="隔离配置流派"><option value="默认玩法">默认玩法</option><option value="原版画质增强">原版画质增强</option><option value="魔改爽玩">魔改爽玩</option></select></label>
+<button id="profile-new" title="新建独立配置流派">＋ 新建流派</button>
+<button id="profile-clone" title="克隆当前配置到新流派">克隆流派</button>
+<span class="sep-dot" aria-hidden="true">|</span>
+<label class="pick primary-pick">添加模组目录<input type="file" id="folder" webkitdirectory multiple></label>
+<label class="pick">读取 default.txt<input type="file" id="profile" accept=".txt"></label>
+<label class="version">游戏版本 <input id="version" value="41.78.16" aria-label="目标游戏版本"></label>
+<button id="lock-export" disabled>导出确定性锁文件</button>
+<label class="pick">导入锁文件<input type="file" id="lock-import" accept=".json"></label></section>
+<p id="source"></p>
+<section class="readiness-card idle" id="readiness-banner" aria-label="起飞前静态安检与一键开玩">
+<div class="readiness-top">
+  <div><span class="readiness-pill" id="readiness-badge">待载入</span><strong id="readiness-title">等待读取模组目录或导入社区锁文件</strong><p id="readiness-sub">系统将自动完成依赖补全、DAG 拓扑排序、覆盖权裁决与起飞前静态安检。</p></div>
+  <div class="readiness-cta">
+    <button id="hero-adopt-export" class="primary-pick" disabled>⚡ 一键采纳推荐方案</button>
+    <button id="portable-rollback" disabled title="秒级回退到上一次提交的稳定状态">⏪ 一键回退上次提交</button>
+  </div>
+</div>
+<div class="preflight-pills" id="preflight-pills"></div>
+<div class="quick-fixes" id="quick-fixes"></div>
+</section>
+<section class="env-panel" id="environment" hidden aria-label="隔离游戏环境"><fieldset id="env-controls"><legend>只读动态挂载 · 隔离游戏环境（本体零污染）</legend>
+<div class="env-bar"><label>隔离流派 <input id="env-name" list="env-names" value="默认玩法" maxlength="64"></label><datalist id="env-names"></datalist>
+<button id="env-scan">扫描本机环境</button><button id="env-start" class="primary-pick">⚡ 一键挂载开玩</button><button id="env-adopt">原子提交锁定</button><button id="env-play" disabled>启动已锁定环境</button>
+<button id="env-back" disabled>⏪ 秒级回退上次可玩</button><button id="env-fetch">自动拉取缺失前置</button></div><p id="env-state"></p><p id="env-message" role="status"></p>
+<details><summary>环境锁分享、验证检查点与自动二分排错</summary><div class="env-bar"><button id="env-refresh">刷新会话状态</button><button id="env-good" disabled>✓ 标记当前存档可玩（设为回退锚点）</button>
+<button id="env-share" disabled>导出社区验证锁文件</button><label class="pick">导入锁文件并自动同步<input type="file" id="env-import" accept=".json"></label></div>
+<p>崩溃自动二分排错（Auto-Bisect）：基于依赖图与崩溃日志线索对数级（O(log₂N)）定位元凶，使用独立沙盒绝不污染真实存档。</p><div class="env-bar"><button id="env-diagnose" disabled>开始自动二分排查</button><button id="env-trial" disabled>启动本轮排查沙盒</button><button id="env-pass" disabled>✓ 本轮未闪退</button><button id="env-fail" disabled>✕ 仍然闪退</button><button id="env-disable-culprit" hidden class="primary-pick">一键禁用定位到的元凶模组</button></div><p id="env-issue"></p></details>
+</fieldset></section>
+<div class="utility-drawers">
+<details class="panel compact-drawer" id="commit-drawer"><summary>原子状态提交记录与秒级回滚（Git-like Commits） <span id="commit-count">0 次提交</span></summary><div id="commit-list" class="commit-list"><p>每次采纳或切换模组组合都会生成原子快照，闪退时可一键秒级回退。</p></div></details>
+<details class="panel compact-drawer" id="crash-drawer"><summary>崩溃日志秒级定位与离线二分排错助手（CTD Quick Pinpoint）</summary>
+<div class="crash-box">
+  <div class="env-bar"><label class="pick">读取 console.txt / DebugLog<input type="file" id="log-file" accept=".txt,.log"></label><button id="portable-bisect-start" disabled>启动引导式二分排查</button><button id="portable-bisect-pass" hidden>✓ 未复现</button><button id="portable-bisect-fail" hidden>✕ 仍闪退</button><button id="portable-bisect-export" hidden>导出本轮测试 default.txt</button></div>
+  <div id="log-result"></div>
+  <div id="portable-bisect-status"></div>
+</div></details>
+</div>
+<div class="plan-columns"><section class="library panel" aria-labelledby="library-title">
+<header><h2 id="library-title">模组列表</h2><span id="library-count"></span></header>
+<div class="tools"><input type="search" id="search" aria-label="查找模组" placeholder="查找名称或 Mod ID"><label>显示 <select id="filter"><option value="all">全部模组</option><option value="in">入选</option><option value="out">未入选</option><option value="changed">与原配置有变化</option></select></label></div>
+<div class="list-scroll"><table><thead><tr><th>模组</th><th>保留偏好</th><th>规划结果</th></tr></thead><tbody id="mods"></tbody></table><div id="empty-list"><p>选择 Steam 的 108600 目录或本地 mods 目录，开始规划。</p><button id="demo">试用车辆互斥示例</button></div><p id="no-match" hidden>没有符合筛选条件的模组。</p></div>
+<details id="advanced"><summary>玩法要求与手动规则</summary><label>每行至少启用一个模组 ID，多个候选用逗号分隔<textarea id="groups" placeholder="VehiclePackA, VehiclePackB"></textarea></label><details><summary>添加手动规则</summary><div class="controls"><label>模组 ID<input id="left" list="ids"></label><label>关系<select id="ruleType"><option value="clashes">与之互斥</option><option value="requires">需要</option><option value="after">在其后加载</option></select></label><label>目标 ID<input id="right" list="ids"></label><button id="addRule">添加规则</button></div><div id="manual"></div></details><datalist id="ids"></datalist></details>
+</section>
+<section class="recommend panel" aria-labelledby="recommend-title"><header><h2 id="recommend-title">推荐组合</h2><button id="solve">重新计算</button></header>
+<p id="status" role="status"></p><div id="result"></div><footer><button class="primary-pick" id="export" disabled>导出 PZMM 配置</button></footer></section></div></main>
+<dialog id="settings" class="plan-dialog"><div class="dialog-head"><h2>工作台选项</h2><button data-close aria-label="关闭选项">×</button></div><div class="option-list"><button id="save">保存工作台</button><label class="pick">恢复工作台<input id="restore" type="file" accept=".json"></label><button id="small-demo">载入车辆示例</button><button id="atlas-demo">载入大型示例</button><button id="clear">清空工作台</button></div></dialog>
+<dialog id="relation" class="plan-dialog"><div class="dialog-head"><h2 id="focus">关系详情</h2><button data-close aria-label="关闭详情">×</button></div><div id="edges"></div></dialog>
+<dialog id="graph-view" aria-label="模组关系图"><header class="topbar flex items-center">
+  <div class="brand"><span class="mark" aria-hidden="true">⌁</span> PZ<span class="slash">/</span>MOD LAB</div>
+  <div class="crumb">WORKSPACE <span>/</span> GRAPH</div>
+  <div class="meters" aria-label="图谱统计">
+    <span title="当前库的全部模组"><small>TOTAL MODS</small><b id="m-total">0</b></span>
+    <span title="求解结果的加载顺序节点数"><small>ACTIVE SPINE</small><b id="m-active">—</b></span>
+    <span title="本次搜索实际找到的不同可行组合数，未枚举所有可能"><small>VALID COMBOS</small><b id="m-valid">—</b></span>
+    <button id="conflicts" title="查看有文件覆盖或声明互斥的模组对"><small>CONFLICTS</small><b id="m-conflict">0</b></button>
+  </div>
+</header>
+<div class="deck">
+<section class="stage relative overflow-hidden" aria-labelledby="graph-title">
+  <canvas id="graph" tabindex="0" aria-label="模组依赖与冲突图。方向键平移，加减键缩放，Home 复位。使用模组库列表也可以选择节点。"></canvas>
+  <div id="annotations" class="absolute inset-0 pointer-events-none" aria-hidden="true"></div>
+  <div class="stage-head pointer-events-none">
+    <div class="stage-caption"><span class="signal"></span> NEURAL VISUALIZER</div>
+    <h2 id="graph-title">依赖与冲突图谱</h2>
+    <div id="context"></div>
+  </div>
+  <nav class="stage-tools flex" aria-label="规划工具">
+    <button id="close-graph">返回规划</button>
+    
+    <button id="xray" aria-pressed="false"><span aria-hidden="true">⌖</span> 冲突透视</button>
+  </nav>
+  <div id="no-graph" hidden></div>
+  <div class="legend pointer-events-none"><span class="key spine"></span>加载脊线 <span class="key link"></span>依赖 / 顺序 <span class="key alert"></span>冲突 <span class="key dust"></span>休眠</div>
+  <div class="viewport-controls"><button id="zoom-out" aria-label="缩小">−</button><output id="zoom">100%</output><button id="zoom-in" aria-label="放大">+</button><button id="fit" title="复位视图" aria-label="复位视图">⌗</button></div>
+  <aside id="inspector" hidden aria-label="关系探针"><header><small>PROBE INSPECTOR</small><button id="close-probe" aria-label="关闭探针">×</button></header><div id="probe-content"></div></aside>
+</section>
+<footer class="telemetry">
+  <section><header><small>DEPENDENCY LOG</small></header><ol id="log" role="log" aria-label="解析记录"></ol></section>
+  <section><header><small>MOD MATRIX</small><span id="matrix-count"></span></header><canvas id="matrix" aria-label="模组状态点阵"></canvas></section>
+  <section><header><small>LOADOUT COVERAGE</small><span>入选 / 全库</span></header><div class="coverage"><div id="gauge"><i></i></div><div><b id="coverage-value">—</b><div id="coverage-note"></div></div></div></section>
+</footer>
+</div></dialog>
+<script type="module" src="ui.mjs"></script></body></html>

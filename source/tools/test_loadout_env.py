@@ -1,0 +1,185 @@
+"""Regression checks for transactional state, pinned content, preflight, crash parsing and DAG auto-bisect."""
+import hashlib
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+from loadout_env import Environments, FORMAT, parse_crash_clues, preflight_report, tree
+from environment_server import diagnosis
+
+
+class Child:
+    pid=100000
+    code=None
+    def poll(self):return self.code
+
+
+VALID_ROSTER_LOG=(
+    'LOG  : General     , 1700000000> Loading Mods\n'
+    'LOG  : Mod         , 1700000001> loading Core\n'
+    'LOG  : Mod         , 1700000002> loading Cars\n'
+)
+
+
+class EnvironmentTests(unittest.TestCase):
+    def setUp(self):
+        self.tmp=tempfile.TemporaryDirectory()
+        self.addCleanup(self.tmp.cleanup)
+        self.root=Path(self.tmp.name);self.game=self.root/'game';self.game.mkdir()
+        (self.game/'projectzomboid.jar').write_bytes(b'game')
+        self.build={'version':'42.22','build':'test','gameJar':hashlib.sha256(b'game').hexdigest()}
+        self.patch=patch('loadout_env.identity',return_value=(self.build,'42_00'));self.patch.start();self.addCleanup(self.patch.stop)
+        self.env=Environments(self.root/'env',lambda:(self.game,[]))
+        self.libs=self.root/'mods';self.libs.mkdir()
+        self.env.game=self.game
+        self.draft={'version':'42.22','order':['Core','Cars'],'maps':[],'rules':[],'sources':{}}
+        for id in self.draft['order']:
+            root=self.libs/id;(root/'42').mkdir(parents=True)
+            (root/'42/mod.info').write_text('id='+id+'\nname='+id+' Mod'+('\nrequire=Core' if id=='Cars' else ''),encoding='utf-8')
+            self.env.roots[id]=(root,'123');self.draft['sources'][id]=id
+
+    def test_atomic_and_isolated(self):
+        e=self.env;s=e.commit('生存',self.draft);key=s['active'];lock=e.lock(key)
+        self.assertEqual(lock['format'],FORMAT)
+        self.assertEqual(len(s['commits']),1)
+        self.assertEqual(e.commit('另一个玩法',lock,True)['active'],key)
+        with self.assertRaises(ValueError):e.commit('生存',dict(self.draft,order=['Cars']))
+        self.assertEqual(e.state('生存')['active'],key)
+        src=self.libs/'Cars/42/mod.info';src.write_text('id=Cars\nname=Cars Mod\nrequire=Core\ndescription=updated',encoding='utf-8')
+        self.assertNotEqual(tree(src.parents[1]),lock['packages']['Cars']['sha256'])
+        for expected_exit in (12,0):
+            child=Child()
+            with patch('loadout_env.subprocess.Popen',return_value=child) as spawn:
+                run=e.launch('生存')['lastRun']
+                data=e.profile('生存')/'runs'/run/'data'
+                argv=spawn.call_args.args[0]
+                self.assertNotIn(str(self.game),argv[0]);self.assertIn('-cachedir='+str(data),argv)
+                self.assertTrue((data/'mods/pkg-0001/42/mod.info').is_file())
+                self.assertIn('mod = Cars,',(data/'mods/default.txt').read_text(encoding='utf-8'))
+                (data/'console.txt').write_text(VALID_ROSTER_LOG,encoding='utf-8')
+                save=data/'Saves/Sandbox/world';save.mkdir(parents=True)
+                (save/'map_ver.bin').write_bytes(b'old save')
+                with self.assertRaises(ValueError):e.idle()
+                child.code=expected_exit;e.idle()
+                # Verify zero-residue unmount after game exit
+                self.assertEqual(list((data/'mods').glob('pkg-*')),[])
+                if expected_exit:
+                    with self.assertRaises(ValueError):e.confirm('生存')
+                else:good=e.confirm('生存')
+        newer=e.commit('生存',self.draft);self.assertNotEqual(key,newer['active'])
+        child=Child()
+        with patch('loadout_env.subprocess.Popen',return_value=child):
+            newer=e.launch('生存')
+            data=e.profile('生存')/'runs'/newer['lastRun']/'data'
+            (data/'Saves/Sandbox/world/map_ver.bin').write_bytes(b'changed')
+            child.code=1;e.idle()
+        back=e.rollback('生存');self.assertEqual(back['active'],key);self.assertEqual(back['lastRun'],good['goodRun'])
+        self.assertEqual((e.profile('生存')/'runs'/back['lastRun']/'data/Saves/Sandbox/world/map_ver.bin').read_bytes(),b'old save')
+        self.assertIsNone(e.state('另一个玩法')['goodRun'])
+
+    def test_git_commit_rollback_without_prior_game_run(self):
+        e=self.env
+        c1=e.commit('流派A',dict(self.draft,order=['Core']))['active']
+        c2=e.commit('流派A',self.draft)['active']
+        self.assertNotEqual(c1,c2)
+        rolled=e.rollback('流派A')
+        self.assertEqual(rolled['active'],c1)
+
+    def test_integrity_and_compatible_lock_import(self):
+        e=self.env;s=e.commit('A',self.draft);lock=e.lock(s['active'])
+        other=Environments(self.root/'other',lambda:(self.game,[]));other.game=e.game;other.roots=e.roots.copy()
+        self.assertEqual(other.commit('B',lock,True)['active'],s['active'])
+        # Simulate Workshop author updating Cars mod on disk
+        (self.libs/'Cars/42/mod.info').write_text('id=Cars\nname=Cars Mod\nrequire=Core\nmodversion=2.1',encoding='utf-8')
+        fresh=Environments(self.root/'fresh',lambda:(self.game,[]));fresh.game=e.game;fresh.roots=e.roots.copy()
+        with self.assertRaises(ValueError):
+            fresh.commit('Strict',lock,imported=True,allow_drift=False)
+        synced=fresh.commit('Compat',lock,imported=True,allow_drift=True)
+        self.assertIn('Cars',synced.get('lastDrift',[]))
+        # Tampering canonical package cache is strictly caught
+        (e.packages/lock['packages']['Core']['sha256']/'42/mod.info').write_text('id=changed',encoding='utf-8')
+        with self.assertRaises(ValueError):e.commit('C',lock,True,allow_drift=False)
+        with self.assertRaises(ValueError):e.launch('A')
+        self.assertIsNone(e.state('C')['active'])
+
+    def test_crash_log_pinpointing_and_fast_bisect(self):
+        e=self.env
+        ids=['Core']+[f'Mod{i}' for i in range(1,8)]
+        draft={'version':'42.22','order':ids,'maps':[],'rules':[],'sources':{}}
+        for mid in ids:
+            root=self.libs/mid;(root/'42').mkdir(parents=True,exist_ok=True)
+            req='\nrequire=Core' if mid!='Core' else ''
+            (root/'42/mod.info').write_text(f'id={mid}\nname=Display {mid}{req}',encoding='utf-8')
+            e.roots[mid]=(root,'999');draft['sources'][mid]=mid
+        e.commit('排错',draft)
+        # Simulate a crashed run with STACK TRACE pointing to Display Mod6 and pkg-0006
+        child=Child()
+        with patch('loadout_env.subprocess.Popen',return_value=child):
+            run_id=e.launch('排错')['lastRun']
+            data=e.profile('排错')/'runs'/run_id/'data'
+            (data/'console.txt').write_text(
+                '-----------------------------------------\n'
+                'STACK TRACE\n'
+                '-----------------------------------------\n'
+                'function: update -- file: BadScript.lua line # 42 | MOD: Display Mod6\n'
+                'ERROR: General , 1700000100> ExceptionLogger.logException> Exception thrown at /mods/pkg-0006/media/lua/client/BadScript.lua\n',
+                encoding='utf-8'
+            )
+            child.code=1;e.idle()
+        inspected=e.inspect('排错')
+        self.assertEqual(inspected['suspects'][0],'Mod6')
+        self.assertTrue(inspected['fatalCrash'])
+        # Run Auto-Bisect: baseline passes -> suspect leave-out check passes -> pinpoints Mod6 in just 2 trials!
+        with patch('environment_server.env',e),patch('environment_server.STORE',e.store):
+            d=diagnosis('排错','diagnose')['diagnosis']
+            self.assertEqual(d['next'],[])
+            # Step 1: baseline passes
+            c1=Child()
+            with patch('loadout_env.subprocess.Popen',return_value=c1):diagnosis('排错','trial')
+            c1.code=0;e.idle()
+            d=diagnosis('排错','feedback',failed=False)['diagnosis']
+            self.assertNotIn('Mod6',d['next'])
+            # Step 2: running without Mod6 does NOT crash -> Mod6 isolated immediately!
+            c2=Child()
+            with patch('loadout_env.subprocess.Popen',return_value=c2):diagnosis('排错','trial')
+            c2.code=0;e.idle()
+            d=diagnosis('排错','feedback',failed=False)['diagnosis']
+            self.assertEqual(d['culprits'],['Mod6'])
+            self.assertIsNone(d['next'])
+            self.assertIsNone(e.state('排错')['good'])
+
+    def test_bisect_logarithmic_without_log_clue(self):
+        e=self.env;e.commit('A',self.draft)
+        with patch('environment_server.env',e),patch('environment_server.STORE',e.store):
+            d=diagnosis('A','diagnose')['diagnosis'];self.assertEqual(d['next'],[])
+            for failed in (False,True):
+                child=Child()
+                with patch('loadout_env.subprocess.Popen',return_value=child):diagnosis('A','trial')
+                child.code=int(failed);e.idle()
+                d=diagnosis('A','feedback',failed)['diagnosis']
+            self.assertEqual(d['culprits'],['Core'])
+            self.assertIsNone(e.state('A')['good'])
+
+    def test_preflight_map_overlap_and_java_warnings(self):
+        e=self.env
+        for mid in ('MapA','MapB'):
+            root=self.libs/mid;(root/'42/media/maps'/mid).mkdir(parents=True)
+            (root/'42/mod.info').write_text(f'id={mid}\nname={mid}',encoding='utf-8')
+            (root/'42/media/maps'/mid/'world_30_25.lotpack').write_bytes(b'chunk')
+            if mid=='MapB':(root/'42/agent.jar').write_bytes(b'jar')
+            e.roots[mid]=(root,'555')
+        s=e.commit('地图测试',{'version':'42.22','order':['MapA','MapB'],'maps':[],'rules':[],'sources':{'MapA':'MapA','MapB':'MapB'}})
+        lock=e.lock(s['active'])
+        self.assertEqual(lock['maps'],['MapA','MapB','Muldraugh, KY'])
+        rep=preflight_report(lock,e.packages)
+        self.assertTrue(rep['ok'])
+        self.assertTrue(any('world_*.lotpack' in w for w in rep['warnings']))
+        self.assertTrue(any('Java 字节码' in w for w in rep['warnings']))
+
+    def test_drift_rejects_strict(self):
+        e=self.env;s=e.commit('A',self.draft);lock=e.lock(s['active'])
+        lock['game']=dict(self.build,build='old')
+        with self.assertRaises(ValueError):e.commit('A',lock,True,allow_drift=False)
+        self.assertEqual(e.state('A')['active'],s['active'])
+
+if __name__=='__main__':unittest.main()
