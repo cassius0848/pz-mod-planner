@@ -83,9 +83,16 @@ function handleGraphAction(kind, idA, idB) {
   } else if (kind === 'resolve_pair') {
     prefs.set(idA, 'must');
     prefs.set(idB, 'off');
+  } else if (kind === 'swap_order') {
+    state.rules = state.rules.filter(r => !((r.from === idA && r.to === idB) || (r.from === idB && r.to === idA)));
+    state.rules.push({ from: idA, to: idB, type: 'after' });
+    state.orderHint = undefined;
+    recordLocalCommit(`对调覆盖顺序：让 ${idA} 在 ${idB} 之后生效`);
+    rebuild();
+    return;
   }
   state.choices = [...prefs];
-  recordLocalCommit(kind === 'resolve_pair' ? `图谱裁决：保留 ${idA}，点掉 ${idB}` : `图谱调整：${idA} → ${kind === 'disable' ? '禁用' : '自动'}`);
+  recordLocalCommit(kind === 'resolve_pair' ? `冲突裁决：保留 ${idA}，禁用 ${idB}` : `模组调整：${idA} → ${kind === 'disable' ? '禁用' : '自动'}`);
   solve();
 }
 

@@ -1,53 +1,33 @@
-# DESIGN.md — Mod Dependency & Conflict Neural Visualizer
+# DESIGN.md — Dark Telemetry Conflict & Override Blueprint
 
-The primary screen is the mod list and recommended load order. All canvas and telemetry specifications below apply only to the optional relationship viewer.
+The primary screen is the mod list and pre-flight readiness view. The relationship viewer (`#graph-view`) is an **engineering-first conflict & override blueprint**, retaining the minimalist Dark Telemetry aesthetic while eliminating all decorative visual noise.
 
-## 1. Visual Aesthetic & Tone
+## 1. Core Engineering Goal (Zero Show-Off Clutter)
 
-Minimalist Sci-Fi Telemetry / Organic Neural Spine, inspired by formal proof graphs and terminal HUDs. Approximately 80% full-bleed interactive canvas and 20% monospace HUD. Use one-pixel divisions. Avoid bulky rounded cards, heavy drop shadows, purple/pink glassmorphism and boxed graph nodes.
+Beginners and modpack builders open this view to answer three concrete questions in under 3 seconds:
+1. **Which mods conflict or override each other?**
+2. **Why do they conflict (hard incompatibility, missing prerequisite, or same-file override) and which mod currently wins?**
+3. **Which single button resolves it?**
 
-## 2. Dark Telemetry Mode
+Therefore:
+- **Default to Conflict-Only Scope (`仅看冲突与覆盖`)**: When a library has 600+ mods, hide the 580 unrelated mods by default and render **only** the mods participating in active conflicts or file overrides. Provide one-click switches for `全部启用主干` and `全库`.
+- **Straight Vertical Load-Order Spine (`上先加载 → 下后加载覆盖`)**: Position mods along a clean vertical axis in exact load order, with readable mod names and `#rank` directly beside each node—never scatter random dust clouds or sine-wave wiggles.
+- **Separate Left/Right Arc Channels & On-Demand Dependencies**:
+  - **Left channel (`#FF3B5C` Red)**: Hard blockers (declared incompatibility, missing prerequisite, load-order cycle).
+  - **Right channel (`#F59E0B` Amber with directional arrow)**: Same-path file overrides labeled by plain-Chinese gameplay domain (e.g. `[角色骨骼 · 2项]`), pointing to the later-loaded winning mod.
+  - **Dependencies (`#38BDF8` Cyan)**: Shown **only** when inspecting a specific mod so dependency lines never create a hairball.
+- **Three-Pane Engineering Layout**:
+  - **Left Pane (280px)**: Grouped list of all detected conflicts and overrides for instant selection.
+  - **Center Stage**: Clean Dark Telemetry vertical spine blueprint.
+  - **Right Pane (320px)**: Plain-language impact explanation, one-click resolution buttons (`保留 A 禁用 B`, `对调覆盖顺序`, `禁用模组`), and collapsible file path evidence.
+
+## 2. Dark Telemetry Palette
 
 | Token | Value | Use |
 |---|---|---|
-| Void | `#050608` | Canvas background |
-| HUD | `#0A0C10`, `#1E242E` | Surfaces and 1px borders |
-| Active spine | `#FFFFFF`, `#6366F1`, `#38BDF8` | White core and additive indigo/cyan halo |
-| Compatible links | `#38BDF8`, 15–35% | 0.5–1px curves |
-| Conflicts and probes | `#FF3B5C`, `#F59E0B` | Declared conflicts, file collisions and probe joints |
-| Dormant | `#2A3241`, 20% | Unloaded mods |
-| Type | `#E2E8F0`, `#64748B` | Primary text and metadata |
-
-Optional Swiss hard-science light mode uses `#F4F4F2`, `#111111` at 20–80%, and `#E11D48`. The initial implementation targets dark mode.
-
-## 3. Typography
-
-Use JetBrains Mono, Fira Code or IBM Plex Mono throughout. Set uppercase micro-headers at 10–11px with 0.08em tracking and numeric readouts at 18–24px. Use native HTML for crisp HUD text, file paths, counters and graph labels.
-
-## 4. Graph Language
-
-Render mods as glowing points or thin concentric rings, radius 2–5px by degree. Use smooth quadratic curves with subtle directional pulses for compatible relations. Use dashed tension arcs for conflicts with a midpoint file-count badge such as `[3 FILES]`. Run thin leader lines to alternating graph margins for important mod names. Resolve overlapping labels in screen space.
-
-## 5. Layout
-
-```
-36px    breadcrumb / totals / active spine / valid combos / conflicts
-        full-bleed Canvas stage        | 280px collapsible inspector
-        probe labels / X-ray / pan and zoom
-120px   dependency log | mod matrix | loadout coverage
-```
-
-Clicking a mod or conflict edge opens the right drawer. Display exact scanned paths in a diff-style list and show evidence-appropriate OVERRIDE, LOCKED and COMPATIBLE badges. Adapt the layout to small screens while keeping controls reachable.
-
-## 6. Interaction & Focus
-
-Keep ambient glow low. Hovering or selecting a mod draws a 1px frame around its label, dims unrelated nodes to 8% and emphasizes direct relations. Conflict X-ray isolates conflict clusters and removes compatible paths. Provide smooth pan, zoom and reset with keyboard equivalents and reduced-motion support.
-
-## Rendering and evidence
-
-Use HTML5 Canvas 2D with `globalCompositeOperation = 'lighter'` for the graph, with plain HTML and compiled Tailwind CSS for HUD and labels. Non-interactive overlays pass pointer events through to the canvas. The white spine represents the order of a feasible solver result. Cyan links represent recorded dependency or ordering evidence. File overlap is a potential override. Count actual observed feasible combinations, and label rule coverage separately from in-game compatibility.
-
-
-## Reference composition
-
-Use the central organic vertical trunk, thin lateral branches and margin labels from the supplied proof-graph reference. The other references inform the fine probe outline, localized highlighting, dot matrix and compact terminal telemetry. Keep the dark telemetry color system. Use scanned or explicitly fictional sample data for every visible relation.
+| Void | `#050608` | Blueprint canvas stage |
+| HUD | `#0A0C10`, `#1E242E` | Crisp 1px side panes and header |
+| Healthy Spine | `#10B981`, `#38BDF8` | Valid load-order trunk |
+| Hard Conflict | `#FF3B5C` | Blocking incompatibilities & missing prerequisites |
+| File Override | `#F59E0B` | Shared-file override arcs & winner arrows |
+| Typography | `#E2E8F0`, `#94A3B8` | Crisp readable UI text + monospace indices |

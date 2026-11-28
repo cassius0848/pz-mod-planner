@@ -4,131 +4,255 @@ import {classifyMediaDomain} from './overlaps.mjs';
 
 export function setupTelemetry(openMod, actOnMod) {
   const get=id=>document.getElementById(id);
-  const make=(tag,text,cls)=>{const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;};
-  const inspector=get('inspector'),body=get('probe-content'),stage=get('graph');
-  const ruleNames={requires:'依赖',after:'晚于加载',before:'先于加载',clashes:'声明互斥'};
-  let data=null,settings=new Map(),probe=null,filtered=false,orderKnown=false,latest=null;
-  const graph=createAtlasCanvas({canvas:stage,labels:get('annotations'),onPick:select,
-    zoomOut:{value:n=>get('zoom').textContent=n+'%',empty:text=>{get('no-graph').hidden=!text;get('no-graph').textContent=text;}}});
-  function say(text) {
-    if(!text)return;
-    const log=get('log'),li=make('li','');
-    li.append(make('time',new Date().toLocaleTimeString('en-GB')),document.createTextNode(text));
-    log.prepend(li);while(log.children.length>60)log.lastChild.remove();
+  const make=(tag,text,cls)=>{const n=document.createElement(tag);if(text!==undefined)n.textContent=text;if(cls)n.className=cls;return n;};
+  const body=get('probe-content'), navList=get('conflict-nav-list'), stage=get('graph');
+  const ruleNames={requires:'需要前置',after:'排在其后加载',before:'排在其前加载',clashes:'作者声明互斥'};
+  let data=null, settings=new Map(), probe=null;
+
+  const graph=createAtlasCanvas({
+    canvas:stage,
+    labels:get('annotations'),
+    onPick:select,
+    zoomOut:{
+      value:n=>get('zoom').textContent=n+'%',
+      empty:text=>{get('no-graph').hidden=!text;get('no-graph').textContent=text;}
+    }
+  });
+
+  function say() {}
+
+  function setScopeMode(mode) {
+    graph.setScope(mode);
+    get('scope-conflict').classList.toggle('active', mode === 'conflicts');
+    get('scope-active').classList.toggle('active', mode === 'active');
   }
+  get('scope-conflict').onclick = () => setScopeMode('conflicts');
+  get('scope-active').onclick = () => setScopeMode('active');
+
   function badge(text,cls){body.append(make('span',text,'badge '+(cls||'')),document.createTextNode(' '));}
   function action(text,fn,cls='probe-row'){const btn=make('button',text,cls);btn.onclick=fn;body.append(btn);}
+
   function semanticSummary(files){
     const domains=new Map();
     for(const f of files){const d=classifyMediaDomain(f.key);domains.set(d.label,(domains.get(d.label)||0)+1);}
-    return [...domains.entries()].map(([k,c])=>`${k}（${c}）`).join('、');
+    return [...domains.entries()].map(([k,c])=>`${k}（${c}项）`).join('、');
   }
-  function showEdge(e) {
-    const nameA=data.by.get(e.from)?.row.name||e.from, nameB=data.by.get(e.to)?.row.name||e.to;
-    body.append(make('h2',nameA+' ↔ '+nameB));
-    if(e.blocking)badge('BLOCKER','conf');
-    else if(e.hard)badge('CONFLICT','conf');
-    if(e.files.length)badge('OVERRIDE','over');
-    if(!e.conflict&&data.active.has(e.from)&&data.active.has(e.to))badge('HEALTHY','ok');
-    if(e.hard&&actOnMod){
-      body.append(make('p','功能互斥冲突：只需禁用其中一方，主干即可恢复绿灯可玩状态。'));
-      action('✓ 保留「'+nameA+'」· 点掉「'+nameB+'」',()=>{actOnMod('resolve_pair',e.from,e.to);say('已保留 '+nameA+'，禁用 '+nameB);},'probe-row resolve-btn');
-      action('✓ 保留「'+nameB+'」· 点掉「'+nameA+'」',()=>{actOnMod('resolve_pair',e.to,e.from);say('已保留 '+nameB+'，禁用 '+nameA);},'probe-row resolve-btn');
+
+  function renderNavList() {
+    navList.replaceChildren();
+    if (!data) return;
+    const hardEdges = data.edges.filter(e => e.conflict && e.hard);
+    const overEdges = data.edges.filter(e => e.override && !e.hard);
+    const total = hardEdges.length + overEdges.length;
+    get('conflict-summary-count').textContent = total + ' 组';
+
+    if (!total) {
+      const okBox = make('div', undefined, 'nav-empty-ok');
+      okBox.append(
+        make('strong', '✓ 零冲突 · 零覆盖重叠'),
+        make('p', '当前启用的模组之间没有任何互斥声明或同名文件抢占，可放心开玩。')
+      );
+      navList.append(okBox);
+      return;
     }
-    for(const id of [e.from,e.to])action('⌖ 查看节点 '+id,()=>select({kind:'node',id}));
-    for(const rule of e.rules)body.append(make('p',rule.from+' '+ruleNames[rule.type]+' '+rule.to+' · '+rule.source));
-    if(e.files.length){
-      body.append(make('h3','语义影响：'+semanticSummary(e.files)),make('p','默认已按加载次序决定覆盖权；进阶玩家可展开核查底层文件树。'));
-      const det=document.createElement('details');
-      det.append(make('summary','展开底层文件覆盖树（'+e.files.length+' 项）'));
-      for(const f of e.files)det.append(make('div',f.key+'\nA  '+f.from+'\nB  '+f.to,'file-entry'));
+
+    if (hardEdges.length) {
+      navList.append(make('div', `🔴 互斥与阻断冲突（${hardEdges.length}）`, 'nav-group-title hard'));
+      for (const e of hardEdges) {
+        const nA = data.by.get(e.from)?.name || e.from;
+        const nB = data.by.get(e.to)?.name || e.to;
+        const btn = make('button', undefined, 'nav-item hard' + (probe?.kind === 'edge' && probe.id === e.key ? ' active' : ''));
+        btn.append(
+          make('strong', `${nA} ↔ ${nB}`),
+          make('small', e.blocking ? '当前同时必选/启用，阻断启动' : '一方已自动移出，点击可切换保留方')
+        );
+        btn.onclick = () => select({ kind: 'edge', id: e.key });
+        navList.append(btn);
+      }
+    }
+
+    if (overEdges.length) {
+      navList.append(make('div', `🟠 同功能文件覆盖（${overEdges.length}）`, 'nav-group-title over'));
+      for (const e of overEdges) {
+        const winName = data.by.get(e.winner)?.name || e.winner || e.to;
+        const loseName = data.by.get(e.loser)?.name || e.loser || e.from;
+        const btn = make('button', undefined, 'nav-item over' + (probe?.kind === 'edge' && probe.id === e.key ? ' active' : ''));
+        btn.append(
+          make('strong', `${loseName} → ${winName}`),
+          make('small', `同改「${e.domain}」· 当前「${winName}」生效`)
+        );
+        btn.onclick = () => select({ kind: 'edge', id: e.key });
+        navList.append(btn);
+      }
+    }
+  }
+
+  function showEdge(e) {
+    const nameA = data.by.get(e.from)?.name || e.from;
+    const nameB = data.by.get(e.to)?.name || e.to;
+    body.append(make('h2', `${nameA} ↔ ${nameB}`));
+    if (e.blocking) badge('阻断冲突 · 必须二选一', 'conf');
+    else if (e.hard) badge('作者声明互斥', 'conf');
+    if (e.override) badge('同路径覆盖 · ' + e.domain, 'over');
+
+    if (e.hard) {
+      body.append(make('p', '这两款模组被作者声明为功能互斥（不能同时启用）。您只需要选择想保留哪一个：'));
+      if (actOnMod) {
+        action(`✓ 保留「${nameA}」（禁用 ${nameB}）`, () => actOnMod('resolve_pair', e.from, e.to), 'probe-row resolve-btn');
+        action(`✓ 保留「${nameB}」（禁用 ${nameA}）`, () => actOnMod('resolve_pair', e.to, e.from), 'probe-row resolve-btn');
+      }
+    } else if (e.override) {
+      const winName = data.by.get(e.winner)?.name || e.winner;
+      const loseName = data.by.get(e.loser)?.name || e.loser;
+      body.append(
+        make('p', `这两款模组同时修改了【${semanticSummary(e.files)}】。`),
+        make('p', `当前生效结果：「${winName}」排在下方，因此它的修改覆盖了上方的「${loseName}」。两者可以同时开玩，如果您希望另一方生效，可一键对调先后顺序：`)
+      );
+      if (actOnMod && e.winner && e.loser) {
+        action(`⚡ 对调顺序：让「${loseName}」排到下方生效`, () => actOnMod('swap_order', e.loser, e.winner), 'probe-row resolve-btn');
+        action(`✕ 禁用「${loseName}」`, () => actOnMod('disable', e.loser));
+        action(`✕ 禁用「${winName}」`, () => actOnMod('disable', e.winner));
+      }
+    }
+
+    for (const rule of e.rules) {
+      const fName = data.by.get(rule.from)?.name || rule.from;
+      const tName = data.by.get(rule.to)?.name || rule.to;
+      body.append(make('p', `规则依据：${fName} ${ruleNames[rule.type] || rule.type} ${tName}`));
+    }
+
+    if (e.files.length) {
+      const det = document.createElement('details');
+      det.append(make('summary', `展开具体重叠文件路径（共 ${e.files.length} 个文件）`));
+      for (const f of e.files) det.append(make('div', f.key, 'file-entry'));
       body.append(det);
     }
+
+    body.append(make('h3', '查看涉及的单个模组'));
+    for (const id of [e.from, e.to]) {
+      const nm = data.by.get(id)?.name || id;
+      action(`⌖ 查看「${nm}」的全部关系`, () => select({ kind: 'node', id }));
+    }
   }
-  function edgeAction(e){
-    const desc=e.blocking?'阻断红线':e.hard?'声明互斥':e.files.length?semanticSummary(e.files):ruleNames[e.rules[0]?.type]||'顺序';
-    action('['+desc+'] '+e.from+' ↔ '+e.to,()=>select({kind:'edge',id:e.key}));
-  }
-  function renderProbe() {
-    inspector.hidden=!probe;body.replaceChildren();
-    if(!probe||!data)return;
-    if(probe.kind==='list'){
-      body.append(make('h2','阻断红线与覆盖项'));
-      const blockers=data.edges.filter(e=>e.blocking);
-      const items=data.edges.filter(e=>e.conflict);
-      if(blockers.length)body.append(make('p','检测到 '+blockers.length+' 条阻断红线，点开即可一键解除阻断使主干变绿：','warning'));
-      if(!items.length)body.append(make('p','当前库未发现声明互斥或同路径覆盖，链路完全健康。'));
-      items.sort((a,b)=>Number(b.blocking)-Number(a.blocking)||Number(b.hard)-Number(a.hard)).forEach(edgeAction);
-    }else if(probe.kind==='edge'){
-      const e=data.edges.find(e=>e.key===probe.id);if(e)showEdge(e);
-    }else{
-      const n=data.by.get(probe.id);if(!n)return;
-      body.append(make('h2',n.row.name),make('p',n.id));
-      if(n.blocker)badge('BLOCKER · 阻断红点','conf');
-      if(settings.get(n.id)==='must')badge('LOCKED');
-      if(settings.get(n.id)==='off')badge('DISABLED');
-      if(n.row.problem)body.append(make('p',n.row.problem,'warning'));
-      if(data.active.has(n.id)&&!n.blocker)badge('HEALTHY SPINE','ok');
-      if(actOnMod){
-        if(settings.get(n.id)!=='off'&&(n.blocker||n.alerts||data.active.has(n.id))){
-          action(n.blocker?'✕ 点掉此阻断红点（整条链路变绿）':'✕ 禁用此模组并重算链路',()=>{actOnMod('disable',n.id);say('已点掉 '+n.id+'，正在重算健康主干');},'probe-row resolve-btn');
-        }else if(settings.get(n.id)==='off'){
-          action('↺ 恢复启用此模组',()=>{actOnMod('auto',n.id);say('已恢复 '+n.id);},'probe-row resolve-btn');
-        }
+
+  function showNode(n) {
+    const rankText = n.loadRank >= 0 ? `第 ${n.loadRank + 1} 位加载` : '当前未启用';
+    body.append(make('h2', n.name), make('p', `Mod ID: ${n.id} · ${rankText}`));
+    if (n.blocker) badge('当前阻断项', 'conf');
+    else if (n.hardAlerts) badge('存在互斥关系', 'conf');
+    else if (n.overrideAlerts) badge('存在文件覆盖', 'over');
+    else badge('无冲突健康节点', 'ok');
+
+    if (n.row.problem) body.append(make('p', n.row.problem, 'warning'));
+
+    if (actOnMod) {
+      if (settings.get(n.id) !== 'off') {
+        action(n.blocker ? '✕ 禁用此阻断模组（恢复绿灯开玩）' : '✕ 禁用此模组', () => actOnMod('disable', n.id), 'probe-row resolve-btn');
+      } else {
+        action('↺ 恢复启用此模组', () => actOnMod('auto', n.id), 'probe-row resolve-btn');
       }
-      body.append(make('p',n.row.source));
-      action('在列表中定位 ↗',()=>openMod(n.id));
-      const edges=data.edges.filter(e=>e.from===n.id||e.to===n.id);
-      body.append(make('h3','直接关系 · '+edges.length));edges.forEach(edgeAction);
+    }
+    action('在主列表中定位此模组 ↗', () => openMod(n.id));
+
+    const conflictEdges = data.edges.filter(e => e.conflict && (e.from === n.id || e.to === n.id));
+    const depEdges = data.edges.filter(e => !e.conflict && (e.from === n.id || e.to === n.id));
+
+    if (conflictEdges.length) {
+      body.append(make('h3', `相关的冲突与覆盖（${conflictEdges.length}）`));
+      for (const e of conflictEdges) {
+        const otherId = e.from === n.id ? e.to : e.from;
+        const otherName = data.by.get(otherId)?.name || otherId;
+        const tag = e.hard ? '互斥' : `同改${e.domain}`;
+        action(`[${tag}] 与「${otherName}」`, () => select({ kind: 'edge', id: e.key }));
+      }
+    }
+    if (depEdges.length) {
+      body.append(make('h3', `前置依赖关系（${depEdges.length}）`));
+      for (const e of depEdges) {
+        const r = e.rules[0];
+        const otherId = e.from === n.id ? e.to : e.from;
+        const otherName = data.by.get(otherId)?.name || otherId;
+        const desc = r?.from === n.id ? `${ruleNames[r.type]}「${otherName}」` : `被「${otherName}」所依赖`;
+        action(`→ ${desc}`, () => select({ kind: 'node', id: otherId }));
+      }
     }
   }
-  function select(ref){
-    probe=ref;graph.probe(ref?.kind==='list'?null:ref,!!ref);renderProbe();
-  }
-  function matrix(){
-    if(!data)return;
-    const canvas=get('matrix'),r=canvas.getBoundingClientRect(),d=Math.min(devicePixelRatio||1,2);
-    if(!r.width||!r.height)return;
-    canvas.width=Math.round(r.width*d);canvas.height=Math.round(r.height*d);
-    const c=canvas.getContext('2d');c.scale(d,d);
-    const nodes=data.nodes;
-    const step=Math.max(1,Math.min(11,Math.floor(Math.sqrt(r.width*r.height/Math.max(1,nodes.length)))));
-    const cols=Math.max(1,Math.floor(r.width/step)), lines=Math.max(1,Math.floor(r.height/step));
-    const bucket=Math.max(1,Math.ceil(nodes.length/(cols*lines)));
-    for(let i=0;i<nodes.length;i+=bucket){
-      const slice=nodes.slice(i,i+bucket),k=Math.floor(i/bucket);
-      const color=slice.some(n=>n.blocker)?'#ff3b5c':slice.some(n=>n.alerts)?'#f59e0b':slice.some(n=>data.active.has(n.id))?'#34d399':'#344052';
-      c.fillStyle=color;c.beginPath();c.arc((k%cols+.5)*step,(Math.floor(k/cols)+.5)*step,Math.max(.5,step*.22),0,2*Math.PI);c.fill();
+
+  function renderProbe() {
+    body.replaceChildren();
+    renderNavList();
+    if (!data) return;
+    if (!probe) {
+      body.append(
+        make('h2', '点击左侧列表或中间节点查看详情'),
+        make('p', '• 左侧导航栏已为您汇总所有「互斥阻断」与「同路径功能覆盖」。'),
+        make('p', '• 中间直线代表加载先后顺序：上方先加载，下方后加载（同名文件以下方模组为准）。')
+      );
+      return;
     }
-    canvas.title=bucket===1?'每点一个模组：绿色=健康主干，红色=阻断红点，琥珀=文件覆盖':'每点最多 '+bucket+' 个模组，优先显示冲突';
+    if (probe.kind === 'edge') {
+      const e = data.edges.find(x => x.key === probe.id);
+      if (e) { showEdge(e); return; }
+    } else if (probe.kind === 'node') {
+      const n = data.by.get(probe.id);
+      if (n) { showNode(n); return; }
+    }
+    probe = null;
+    renderProbe();
   }
-  new ResizeObserver(matrix).observe(get('matrix'));
-  function refresh(rows,evidence,overlaps,order,choices,label,version,solver){
-    data=makeAtlas(rows,evidence,overlaps,order,solver);settings=new Map(choices);
-    orderKnown=order!==null;latest=solver;
-    if(probe&&(probe.kind==='node'&&!data.by.has(probe.id)||probe.kind==='edge'&&!data.edges.some(e=>e.key===probe.id)))select(null);
-    graph.set(data);renderProbe();
-    const conflicts=data.edges.filter(e=>e.conflict).length, coverage=rows.length&&orderKnown?Math.round((order.length)/rows.length*100):0;
-    get('m-total').textContent=rows.length;
-    get('m-active').textContent=orderKnown?order.length+' 🟢':(data.blockedIds.size?'阻断 🔴':'—');
-    get('m-valid').textContent=latest?(latest.feasibleCount?'≥'+latest.feasibleCount:latest.cutoff?'?':'0'):'—';
-    get('m-conflict').textContent=conflicts;get('m-conflict').classList.toggle('has-alert',conflicts>0||data.blockedIds.size>0);
-    get('coverage-value').textContent=orderKnown?coverage+'%':'阻断';
-    get('gauge').style.setProperty('--fill',(orderKnown?coverage:0)+'%');
-    get('coverage-note').textContent=orderKnown?order.length+' / '+rows.length+' 健康可玩':'点击红色阻断节点即可解除冲突变绿';
-    get('matrix-count').textContent=rows.length+' MODS';
-    get('context').textContent=label+'  /  BUILD '+version+(data.healthy?'  ·  主干健康可玩':'  ·  存在阻断红点');
-    matrix();
+
+  function select(ref) {
+    probe = ref;
+    graph.probe(ref);
+    renderProbe();
   }
-  get('xray').onclick=()=>{
-    filtered=!filtered;get('xray').setAttribute('aria-pressed',String(filtered));
-    if(filtered&&probe?.kind==='node'&&!data.by.get(probe.id)?.alerts&&!data.by.get(probe.id)?.blocker)select(null);
-    if(filtered&&probe?.kind==='edge'&&!data.edges.find(e=>e.key===probe.id)?.conflict)select(null);
-    graph.filter(filtered);say(filtered?'透视开启 · 仅聚焦冲突红线与阻断项':'透视关闭 · 显示完整健康主干');
+
+  function refresh(rows, evidence, overlaps, order, choices, label, version, solver) {
+    data = makeAtlas(rows, evidence, overlaps, order, solver, choices);
+    settings = new Map(choices);
+    const hardEdges = data.edges.filter(e => e.conflict && e.hard);
+    const overEdges = data.edges.filter(e => e.override && !e.hard);
+
+    get('m-hard').textContent = hardEdges.length;
+    get('m-hard').classList.toggle('has-alert', hardEdges.length > 0);
+    get('m-override').textContent = overEdges.length;
+    get('m-active').textContent = order ? order.length : '阻断';
+    get('context').textContent = `${label} · Build ${version}`;
+
+    // Automatically focus conflict-only view if conflicts/overrides exist, else show active spine
+    if (!hardEdges.length && !overEdges.length && graph.getScope() === 'conflicts') {
+      setScopeMode('active');
+    } else if ((hardEdges.length || overEdges.length) && !probe) {
+      setScopeMode('conflicts');
+    }
+
+    // Keep current probe if valid; otherwise auto-select the #1 conflict/override so user sees solution immediately!
+    const probeValid = probe && (
+      (probe.kind === 'node' && data.by.has(probe.id)) ||
+      (probe.kind === 'edge' && data.edges.some(e => e.key === probe.id && e.conflict))
+    );
+    if (!probeValid) {
+      const firstIssue = hardEdges[0] || overEdges[0];
+      probe = firstIssue ? { kind: 'edge', id: firstIssue.key } : (data.order[0] ? { kind: 'node', id: data.order[0] } : null);
+    }
+
+    graph.set(data);
+    graph.probe(probe);
+    renderProbe();
+  }
+
+  get('zoom-in').onclick = () => graph.zoom(1.18);
+  get('zoom-out').onclick = () => graph.zoom(1 / 1.18);
+  get('fit').onclick = graph.fit;
+
+  return {
+    refresh,
+    say,
+    select,
+    reset() {
+      probe = null;
+      setScopeMode('conflicts');
+      graph.fit();
+    }
   };
-  get('conflicts').onclick=()=>select({kind:'list'});
-  get('close-probe').onclick=()=>{select(null);stage.focus();};
-  document.addEventListener('keydown',e=>{if(e.key==='Escape'&&probe&&!document.querySelector('dialog[open]'))select(null);});
-  get('zoom-in').onclick=()=>graph.zoom(1.2);get('zoom-out').onclick=()=>graph.zoom(1/1.2);get('fit').onclick=graph.fit;
-  return {refresh,say,select,reset(){select(null);if(filtered)get('xray').click();graph.fit();get('log').replaceChildren();}};
 }

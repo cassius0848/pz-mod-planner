@@ -36,6 +36,8 @@ assert.ok(blockedSolve.previewOrder?.length >= 2);
 const blockedAtlas=makeAtlas(clashRows,[{from:'A',type:'clashes',to:'B'}],()=>new Map(),null,blockedSolve);
 assert.equal(blockedAtlas.healthy,false);
 assert.ok(blockedAtlas.blockedIds.size > 0);
+assert.ok(blockedAtlas.conflictNodes.includes('A') && blockedAtlas.conflictNodes.includes('B'));
+assert.ok(!blockedAtlas.conflictNodes.includes('Core'), 'unrelated base mod must be excluded from conflict-only view');
 
 // Test semantic conflict down-projection (skeleton / animation override recommendation)
 const semRows=[
