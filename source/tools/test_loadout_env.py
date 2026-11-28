@@ -6,6 +6,7 @@ import unittest
 from unittest.mock import patch
 from loadout_env import Environments, FORMAT, parse_crash_clues, preflight_report, tree
 from environment_server import diagnosis
+from dependency_sources import find_candidates, search_workshop
 
 
 class Child:
@@ -181,5 +182,14 @@ class EnvironmentTests(unittest.TestCase):
         lock['game']=dict(self.build,build='old')
         with self.assertRaises(ValueError):e.commit('A',lock,True,allow_drift=False)
         self.assertEqual(e.state('A')['active'],s['active'])
+
+    def test_offline_seed_workshop_lookup_and_search(self):
+        with patch('dependency_sources.fetch_published_details',return_value={}):
+            cands=find_candidates('tsarslib')
+            self.assertTrue(len(cands)>=1)
+            self.assertTrue(cands[0]['item'].isdigit())
+            self.assertGreater(cands[0]['subscriptions'],1000)
+            searched=search_workshop('ModOptions')
+            self.assertTrue(any('ModOptions' in r.get('modIds',[]) for r in searched))
 
 if __name__=='__main__':unittest.main()

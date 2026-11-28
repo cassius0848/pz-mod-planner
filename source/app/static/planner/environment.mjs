@@ -59,24 +59,34 @@ export function connectEnvironment({library,draft,missingIds,parents,saveLock,on
   handle('env-scan','正在扫描本机游戏版本与模组库…',async()=>{scanData(await call('scan'));message('已同步本机隔离环境与模组目录。');});
   el('env-name').onchange=()=>run('切换隔离配置流派…',async()=>{if(scanned)scanData(await call('scan'));else await state();message('已切换至独立配置与存档空间：'+name());});
   async function fillRequirements(){
-    const seen=new Set();
-    for(;;){
-      const id=missingIds().find(i=>!seen.has(i));if(!id)return seen.size;
-      seen.add(id);message('自动检索前置框架 '+id+' 的创意工坊来源…');
-      const options=await call('lookup',{mod:id,parents:parents(id)});
-      let item=options.length>=1?options[0].item:null;
-      if(options.length>1){
-        const choices=options.map(o=>o.item+'  '+o.title).join('\n');
-        const picked=prompt('前置 '+id+' 发现多个候选来源（默认推荐首项 '+options[0].item+'）：\n'+choices,options[0].item)?.trim();
-        item=picked||options[0].item;
+    let totalFetched = 0;
+    const attempted = new Set();
+    for (let round = 0; round < 5; round++) {
+      const todo = missingIds().filter(i => !attempted.has(i));
+      if (!todo.length) break;
+      todo.forEach(i => attempted.add(i));
+      message(`正在创意工坊 6.7 万条索引中匹配 ${todo.length} 项缺失前置（${todo.slice(0, 3).join('、')}）…`);
+      const res = await call('resolve_missing', { mods: todo.map(id => ({ id, parents: parents(id) })) });
+      const batchItems = [];
+      const unresolved = [];
+      for (const entry of res.items || []) {
+        if (entry.candidates?.length) {
+          batchItems.push(entry.candidates[0].item);
+        } else {
+          unresolved.push(entry.id);
+        }
       }
-      if(!item){
-        item=prompt('请输入前置 '+id+' 对应的 Steam Workshop 数字 ID：')?.trim();
-        if(!item||!/^\d{1,20}$/.test(item))throw Error('尚未取得前置 '+id+'，原环境保持不变。');
+      if (batchItems.length) {
+        message(`正在通过 SteamCMD 一键静默下载 ${batchItems.length} 个创意工坊包并自动加入模组库…`);
+        const dl = await call('fetch_batch', { items: batchItems });
+        scanData(dl, true, false);
+        totalFetched += (dl.downloaded || []).length;
       }
-      scanData(await call('fetch',{mod:id,item}),true,false);
-      if(missingIds().includes(id))throw Error('已下载条目仍未满足 '+id+'，请核对游戏版本。');
+      if (unresolved.length) {
+        throw Error(`部分前置暂未在索引中唯一命中（${unresolved.join('、')}），请点击右上角「🔍 创意工坊搜索补齐」手动检索下载。`);
+      }
     }
+    return totalFetched;
   }
   async function adopt(){
     if(!scanned)throw Error('请先扫描本机环境。');
@@ -109,6 +119,17 @@ export function connectEnvironment({library,draft,missingIds,parents,saveLock,on
     available: true,
     quickStart: () => el('env-start').click(),
     fetchMissing: () => el('env-fetch').click(),
+    resolveMissing: mods => call('resolve_missing', { mods }),
+    searchWorkshop: query => call('workshop_search', { query }),
+    downloadWorkshopItems: async items => {
+      let result = null;
+      await run(`正在通过 SteamCMD 下载 ${items.length} 个创意工坊模组并加入本地库…`, async () => {
+        result = await call('fetch_batch', { items });
+        scanData(result, true, false);
+        message(`成功下载并添加 ${(result.downloaded || []).length} 个创意工坊包！`);
+      });
+      return result;
+    },
     rollbackTo: targetKey => run('正在回滚至指定原子提交…', async () => { paint(await call('rollback', { targetKey })); if (scanned) scanData(await call('scan')); message('已回滚至所选提交。'); }),
     switchProfile: targetName => run('切换配置流派…', async () => { el('env-name').value = targetName; if (scanned) scanData(await call('scan')); else await state(); message('已切换至流派：' + targetName); }),
     createProfile: (targetName, cloneFrom) => run('创建隔离流派…', async () => { el('env-name').value = targetName; paint(await call('profile_create', { targetName, cloneFrom })); if (scanned) scanData(await call('scan')); message('已创建独立隔离流派：' + targetName); }),

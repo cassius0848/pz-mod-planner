@@ -124,6 +124,223 @@ el('graph-open').onclick=()=>{
 };
 el('close-graph').onclick=()=>el('graph-view').close();
 el('workspace-options').onclick=()=>el('settings').showModal();
+el('workshop-open').onclick=()=>openWorkshopDialog();
+
+function formatSubs(n) {
+  if (!n) return '';
+  return n >= 10000 ? `${(n / 10000).toFixed(1)}万订阅` : `${n} 订阅`;
+}
+function formatSize(bytes) {
+  if (!bytes) return '';
+  return bytes >= 1048576 ? `${(bytes / 1048576).toFixed(1)} MB` : `${Math.max(1, Math.round(bytes / 1024))} KB`;
+}
+function collectMissingTargets() {
+  const choices = new Map(state.choices);
+  const map = new Map();
+  for (const d of lastSolve?.missingDeps || []) {
+    if (!d.installed) {
+      map.set(d.id, { id: d.id, why: `被 ${d.neededBy.slice(0, 2).join('、')} 依赖的前置`, parents: getParentWorkshopIds(d.id) });
+    }
+  }
+  for (const r of rows) {
+    if (r.missing && choices.get(r.id) !== 'off' && !map.has(r.id)) {
+      map.set(r.id, { id: r.id, why: '配置单已记录，但本地缺少模组文件', parents: state.workshop[r.id] ? [state.workshop[r.id]] : [] });
+    }
+  }
+  return [...map.values()];
+}
+function getParentWorkshopIds(depId) {
+  return [...new Set(rows.filter(r => r.requires.includes(depId)).map(r => r.source.match(/108600[\\/](\d+)[\\/]/)?.[1]).filter(Boolean))];
+}
+
+function renderWorkshopResultRow(cand, labelPrefix = '') {
+  const card = node('div', undefined, 'ws-card');
+  const info = node('div', undefined, 'ws-card-info');
+  const metaParts = [`Workshop #${cand.item}`, formatSubs(cand.subscriptions), formatSize(cand.fileSize), cand.modIds?.length ? `Mod ID: ${cand.modIds.slice(0, 3).join(', ')}` : ''].filter(Boolean);
+  info.append(node('strong', (labelPrefix ? `[${labelPrefix}] ` : '') + cand.title), node('small', metaParts.join(' · ')));
+
+  const actions = node('div', undefined, 'ws-card-actions');
+  if (envBridge?.available) {
+    const dlBtn = node('button', '⬇ 一键下载并添加', 'primary-pick');
+    dlBtn.onclick = async () => {
+      dlBtn.disabled = true;
+      el('ws-status').textContent = `正在通过 SteamCMD 下载 ${cand.title} (#${cand.item})…`;
+      try {
+        await envBridge.downloadWorkshopItems([cand.item]);
+        el('ws-status').textContent = `✓ 已成功下载并添加「${cand.title}」，加载顺序已自动重算！`;
+        refreshWorkshopMissingList();
+      } catch (err) {
+        el('ws-status').textContent = '⚠ ' + err.message;
+        dlBtn.disabled = false;
+      }
+    };
+    actions.append(dlBtn);
+  }
+  const steamLink = node('a', 'Steam 客户端打开', 'ws-link');
+  steamLink.href = `steam://url/CommunityFilePage/${cand.item}`;
+  const webLink = node('a', '网页查看 ↗', 'ws-link');
+  webLink.href = `https://steamcommunity.com/sharedfiles/filedetails/?id=${cand.item}`;
+  webLink.target = '_blank';
+  webLink.rel = 'noopener';
+  actions.append(steamLink, webLink);
+  card.append(info, actions);
+  return card;
+}
+
+async function refreshWorkshopMissingList() {
+  const box = el('ws-missing-list'), dlAllBtn = el('ws-download-all');
+  box.replaceChildren();
+  dlAllBtn.hidden = true;
+  const targets = collectMissingTargets();
+  if (!targets.length) {
+    box.append(node('p', '✓ 当前所有启用模组的前置与本地文件均已齐全！您也可以使用下方搜索框直接搜索并下载新模组。'));
+    return;
+  }
+
+  if (!envBridge?.available) {
+    box.append(node('p', '💡 提示：双击项目根目录的 Open planner.cmd 启动本机服务，即可自动匹配 6.7 万条工坊索引并用 SteamCMD 一键静默下载！当前纯网页模式下可直接点击唤起 Steam 搜索：'));
+    for (const t of targets) {
+      const card = node('div', undefined, 'ws-card');
+      const info = node('div', undefined, 'ws-card-info');
+      info.append(node('strong', `缺失 Mod ID：${t.id}`), node('small', t.why));
+      const actions = node('div', undefined, 'ws-card-actions');
+      const qUrl = `https://steamcommunity.com/workshop/browse/?appid=108600&searchtext=${encodeURIComponent(t.id)}&browsesort=textsearch`;
+      const steamSearch = node('a', '⚡ 唤起本机 Steam 搜索订阅', 'ws-link');
+      steamSearch.href = `steam://openurl/${qUrl}`;
+      const webSearch = node('a', '网页搜索工坊 ↗', 'ws-link');
+      webSearch.href = qUrl;
+      webSearch.target = '_blank';
+      webSearch.rel = 'noopener';
+      actions.append(steamSearch, webSearch);
+      card.append(info, actions);
+      box.append(card);
+    }
+    return;
+  }
+
+  el('ws-status').textContent = `正在内置 6.7 万条创意工坊索引中检索 ${targets.length} 项缺失文件…`;
+  try {
+    const res = await envBridge.resolveMissing(targets.map(t => ({ id: t.id, parents: t.parents })));
+    el('ws-status').textContent = '';
+    const pickers = [];
+    for (const item of res.items || []) {
+      const meta = targets.find(t => t.id === item.id);
+      const cands = item.candidates || [];
+      const card = node('div', undefined, 'ws-card');
+      const info = node('div', undefined, 'ws-card-info');
+      if (cands.length) {
+        const top = cands[0];
+        info.append(
+          node('strong', `${item.id} → ${top.title}`),
+          node('small', `${meta?.why || ''} · #${top.item}${top.subscriptions ? ' · ' + formatSubs(top.subscriptions) : ''}${top.fileSize ? ' · ' + formatSize(top.fileSize) : ''}`)
+        );
+        const actions = node('div', undefined, 'ws-card-actions');
+        const sel = node('select');
+        for (const c of cands) {
+          sel.add(new Option(`${c.title} (#${c.item}${c.subscriptions ? ' · ' + formatSubs(c.subscriptions) : ''})`, c.item));
+        }
+        pickers.push(sel);
+        if (cands.length > 1) actions.append(sel);
+        const oneBtn = node('button', '⬇ 下载添加', 'primary-pick');
+        oneBtn.onclick = async () => {
+          oneBtn.disabled = true;
+          el('ws-status').textContent = `正在下载 Workshop #${sel.value}…`;
+          try {
+            await envBridge.downloadWorkshopItems([sel.value]);
+            el('ws-status').textContent = `✓ 已补齐 ${item.id} 并更新推荐方案！`;
+            refreshWorkshopMissingList();
+          } catch (err) {
+            el('ws-status').textContent = '⚠ ' + err.message;
+            oneBtn.disabled = false;
+          }
+        };
+        const steamLink = node('a', 'Steam 订阅', 'ws-link');
+        steamLink.href = `steam://url/CommunityFilePage/${top.item}`;
+        sel.onchange = () => { steamLink.href = `steam://url/CommunityFilePage/${sel.value}`; };
+        actions.append(oneBtn, steamLink);
+        card.append(info, actions);
+      } else {
+        info.append(node('strong', `未在自动索引中唯一命中：${item.id}`), node('small', meta?.why || '可在下方搜索框输入英文关键词查找'));
+        const actions = node('div', undefined, 'ws-card-actions');
+        const fillBtn = node('button', '填入下方搜索框');
+        fillBtn.onclick = () => { el('ws-query').value = item.id; el('ws-search-btn').click(); };
+        actions.append(fillBtn);
+        card.append(info, actions);
+      }
+      box.append(card);
+    }
+    if (pickers.length) {
+      dlAllBtn.hidden = false;
+      dlAllBtn.textContent = `⚡ 一键全部下载并自动加入列表（${pickers.length} 项）`;
+      dlAllBtn.onclick = async () => {
+        const chosen = [...new Set(pickers.map(s => s.value).filter(Boolean))];
+        dlAllBtn.disabled = true;
+        el('ws-status').textContent = `正在通过 SteamCMD 批量下载 ${chosen.length} 个缺失前置包，请稍候…`;
+        try {
+          await envBridge.downloadWorkshopItems(chosen);
+          el('ws-status').textContent = `✓ 全部 ${chosen.length} 个创意工坊前置已下载并自动加入加载顺序！`;
+          refreshWorkshopMissingList();
+        } catch (err) {
+          el('ws-status').textContent = '⚠ ' + err.message;
+        } finally {
+          dlAllBtn.disabled = false;
+        }
+      };
+    }
+  } catch (err) {
+    el('ws-status').textContent = '检索失败：' + err.message;
+  }
+}
+
+async function runWorkshopQuery() {
+  const q = el('ws-query').value.trim();
+  const out = el('ws-results');
+  out.replaceChildren();
+  if (!q) return;
+  if (!envBridge?.available) {
+    const qUrl = `https://steamcommunity.com/workshop/browse/?appid=108600&searchtext=${encodeURIComponent(q)}&browsesort=textsearch`;
+    const card = node('div', undefined, 'ws-card');
+    const info = node('div', undefined, 'ws-card-info');
+    info.append(node('strong', `搜索「${q}」`), node('small', '双击运行 Open planner.cmd 可在窗口内直接列出结果并一键静默下载'));
+    const actions = node('div', undefined, 'ws-card-actions');
+    const sLink = node('a', '⚡ 在 Steam 客户端中打开搜索结果', 'ws-link');
+    sLink.href = `steam://openurl/${qUrl}`;
+    const wLink = node('a', '网页打开 ↗', 'ws-link');
+    wLink.href = qUrl; wLink.target = '_blank'; wLink.rel = 'noopener';
+    actions.append(sLink, wLink);
+    card.append(info, actions);
+    out.append(card);
+    return;
+  }
+  el('ws-status').textContent = `正在搜索「${q}」…`;
+  try {
+    const res = await envBridge.searchWorkshop(q);
+    el('ws-status').textContent = '';
+    const items = res.results || [];
+    if (!items.length) {
+      out.append(node('p', '未找到匹配的创意工坊条目，可尝试输入英文 Mod ID 或直接粘贴工坊数字 ID。'));
+      return;
+    }
+    for (const cand of items) {
+      out.append(renderWorkshopResultRow(cand));
+    }
+  } catch (err) {
+    el('ws-status').textContent = '搜索出错：' + err.message;
+  }
+}
+
+el('ws-search-btn').onclick = runWorkshopQuery;
+el('ws-query').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); runWorkshopQuery(); } };
+
+function openWorkshopDialog(initialQuery = '') {
+  el('ws-status').textContent = '';
+  if (!el('workshop-dialog').open) el('workshop-dialog').showModal();
+  refreshWorkshopMissingList();
+  if (initialQuery) {
+    el('ws-query').value = initialQuery;
+    runWorkshopQuery();
+  }
+}
 for(const button of document.querySelectorAll('[data-close]'))button.onclick=()=>button.closest('dialog').close();
 el('small-demo').onclick=()=>{el('settings').close();el('demo').click();};
 
@@ -194,8 +411,7 @@ function applyQuickFix(fix) {
     recordLocalCommit('恢复前置框架：' + fix.ids.join('、'));
     solve();
   } else if (fix.kind === 'fetch_deps') {
-    if (envBridge?.available) envBridge.fetchMissing();
-    else status('需要拉取前置：' + fix.ids.join('、') + '（通过 Open planner.cmd 启动本机服务可自动从创意工坊拉取）');
+    openWorkshopDialog();
   } else if (fix.kind === 'sync_maps') {
     state.maps = [...fix.maps];
     recordLocalCommit('同步地图加载顺序（共 ' + fix.maps.length + ' 张地图）');
@@ -469,8 +685,17 @@ function renderRows() {
       s.value=choices.get(r.id)||'auto';
       s.onchange=()=>{const map=new Map(state.choices);map.set(r.id,s.value);state.choices=[...map];recordLocalCommit(`${r.name} 设为「${levels[s.value]}」`);solve();const next=Array.from(el('mods').querySelectorAll('select')).find(sel=>sel.getAttribute('aria-label')===r.id+' 保留设置');(next||el('filter')).focus({preventScroll:true});};
       const kept=selected.has(r.id);
-      const labelText=r.missing?'缺文件':!solution?'待定':kept?(autoSet.has(r.id)?'自动补全前置':r.on?'保留':'新增'):(r.on?'自动移出':'未入选');
-      const st=node('td',labelText,'decision');
+      const missingReq = r.requires.find(req => !rows.some(x => x.id === req && !x.missing));
+      const labelText=r.missing?'缺文件':!solution?'待定':kept?(autoSet.has(r.id)?'自动补全前置':r.on?'保留':'新增'):(missingReq?`缺前置 ${missingReq}`:r.on?'自动移出':'未入选');
+      const st=node('td',undefined,'decision');
+      st.append(node('span',labelText));
+      if (r.missing || missingReq) {
+        const wsBtn = node('button', '🔍 工坊补齐', 'inline-ws-btn');
+        wsBtn.type = 'button';
+        wsBtn.title = `在创意工坊搜索并下载 ${r.missing ? r.id : missingReq}`;
+        wsBtn.onclick = () => openWorkshopDialog(r.missing ? r.id : missingReq);
+        st.append(wsBtn);
+      }
       if(kept)st.classList.add('included');if(r.missing||(!kept&&r.on&&solution))st.classList.add('removed');
       cell.append(s);tr.append(td,cell,st);out.append(tr);
     }

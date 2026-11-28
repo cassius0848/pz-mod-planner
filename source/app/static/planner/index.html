@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="planner.css">
 </head>
 <body><main class="planner-home">
-<header class="plan-header"><div><h1>模组声明式环境与组合规划器</h1><p>把确定性留给算法，把容错率留给文件系统，把一键开玩留给玩家。</p></div><div class="header-actions"><button id="graph-open" disabled>查看冲突模组关系</button><button id="workspace-options">工作台选项</button></div></header>
+<header class="plan-header"><div><h1>模组声明式环境与组合规划器</h1><p>把确定性留给算法，把容错率留给文件系统，把一键开玩留给玩家。</p></div><div class="header-actions"><button id="workshop-open">🔍 创意工坊搜索补齐</button><button id="graph-open" disabled>查看冲突模组关系</button><button id="workspace-options">工作台选项</button></div></header>
 <section class="imports" aria-label="配置隔离与模组来源">
 <label class="version">配置流派 <select id="portable-profile" aria-label="隔离配置流派"><option value="默认玩法">默认玩法</option><option value="原版画质增强">原版画质增强</option><option value="魔改爽玩">魔改爽玩</option></select></label>
 <button id="profile-new" title="新建独立配置流派">＋ 新建流派</button>
@@ -56,6 +56,27 @@
 <p id="status" role="status"></p><div id="result"></div><footer><button class="primary-pick" id="export" disabled>导出 PZMM 配置</button></footer></section></div></main>
 <dialog id="settings" class="plan-dialog"><div class="dialog-head"><h2>工作台选项</h2><button data-close aria-label="关闭选项">×</button></div><div class="option-list"><button id="save">保存工作台</button><label class="pick">恢复工作台<input id="restore" type="file" accept=".json"></label><button id="small-demo">载入车辆示例</button><button id="atlas-demo">载入大型示例</button><button id="clear">清空工作台</button></div></dialog>
 <dialog id="relation" class="plan-dialog"><div class="dialog-head"><h2 id="focus">关系详情</h2><button data-close aria-label="关闭详情">×</button></div><div id="edges"></div></dialog>
+<dialog id="workshop-dialog" class="plan-dialog workshop-modal" aria-label="创意工坊搜索与缺失文件一键下载">
+  <div class="dialog-head"><h2>🔍 创意工坊搜索与缺失前置一键下载</h2><button data-close aria-label="关闭工坊窗口">×</button></div>
+  <div class="ws-body">
+    <p id="ws-status" class="ws-status" role="status"></p>
+    <div id="ws-missing-section" class="ws-section">
+      <div class="ws-sec-head">
+        <strong>待补齐的缺失前置与缺文件模组</strong>
+        <button id="ws-download-all" class="primary-pick" hidden>⚡ 一键全部下载并加入列表</button>
+      </div>
+      <div id="ws-missing-list" class="ws-list"></div>
+    </div>
+    <div class="ws-section">
+      <strong>主动搜索创意工坊（支持 Mod ID、关键词或工坊链接 / 数字 ID · 内置 6.7 万条索引）</strong>
+      <div class="ws-search-bar">
+        <input id="ws-query" type="search" placeholder="例如：tsarslib、ModOptions 或 2392709985">
+        <button id="ws-search-btn" class="primary-pick">搜索工坊</button>
+      </div>
+      <div id="ws-results" class="ws-list"></div>
+    </div>
+  </div>
+</dialog>
 <dialog id="graph-view" aria-label="模组冲突关系视图"><header class="topbar">
   <div class="brand"><span class="mark" aria-hidden="true">⌁</span> 冲突模组关系视图 <span class="slash">·</span> <span id="context"></span></div>
   <div class="scope-tabs" role="group" aria-label="冲突类型筛选">

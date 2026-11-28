@@ -66,18 +66,23 @@ export function runPreflightCheck({ rows, solution, lastSolve, state, overlaps }
     });
   }
 
-  // 2. Dependency Completeness Check
+  // 2. Dependency & Missing Files Completeness Check
   const missingDeps = lastSolve?.missingDeps || [];
+  const missingLocalMods = rows.filter(r => r.missing && choices.get(r.id) !== 'off');
   const autoDeps = lastSolve?.autoDeps || [];
-  if (missingDeps.length) {
-    const uninstalled = missingDeps.filter(d => !d.installed);
-    const disabledDeps = missingDeps.filter(d => d.disabled);
+  const uninstalledIds = [...new Set([
+    ...missingDeps.filter(d => !d.installed).map(d => d.id),
+    ...missingLocalMods.map(r => r.id)
+  ])];
+  const disabledDeps = missingDeps.filter(d => d.disabled);
+  if (missingDeps.length || missingLocalMods.length) {
+    const sampleIds = [...new Set([...missingDeps.map(d => d.id), ...missingLocalMods.map(r => r.id)])].slice(0, 3).join('、');
     checks.push({
       id: 'deps',
       ok: !brokenMust.length && !!solution?.length,
-      severity: uninstalled.length || disabledDeps.length ? 'warn' : 'ok',
-      label: '前置依赖链校验',
-      detail: `检测到 ${missingDeps.length} 项缺失/未启用前置（${missingDeps.slice(0, 3).map(d => d.id).join('、')}），影响 ${[...new Set(missingDeps.flatMap(d => d.neededBy))].length} 个模组`
+      severity: uninstalledIds.length || disabledDeps.length ? 'warn' : 'ok',
+      label: '前置与缺失文件校验',
+      detail: `检测到 ${uninstalledIds.length + disabledDeps.length} 项缺失前置或未下载文件（${sampleIds}）`
     });
     if (disabledDeps.length) {
       quickFixes.push({
@@ -87,12 +92,12 @@ export function runPreflightCheck({ rows, solution, lastSolve, state, overlaps }
         ids: disabledDeps.map(d => d.id)
       });
     }
-    if (uninstalled.length) {
+    if (uninstalledIds.length) {
       quickFixes.push({
         id: 'fetch_missing_deps',
-        label: `自动拉取缺失前置框架（${uninstalled.slice(0, 3).map(d => d.id).join('、')}）`,
+        label: `一键在创意工坊搜索并下载缺失前置（${uninstalledIds.slice(0, 3).join('、')}${uninstalledIds.length > 3 ? ` 等 ${uninstalledIds.length} 项` : ''}）`,
         kind: 'fetch_deps',
-        ids: uninstalled.map(d => d.id)
+        ids: uninstalledIds
       });
     }
   } else {

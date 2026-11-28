@@ -372,8 +372,21 @@ def perform(action,p):
         from loadout_env import modid
         id=modid(p['mod']);index=STORE/'sources.json'
         known=json.loads(index.read_bytes()).get(id,[]) if index.is_file() else []
-        if known:return [{'item':w,'title':id} for w in known]
-        return find_candidates(id,p.get('parents',[]))
+        return find_candidates(id,p.get('parents',[]),local_known=known)
+    if action=='resolve_missing':
+        from dependency_sources import find_candidates
+        from loadout_env import modid
+        index=STORE/'sources.json'
+        known_map=json.loads(index.read_bytes()) if index.is_file() else {}
+        resolved=[]
+        for entry in p.get('mods',[])[:40]:
+            mid=modid(entry['id'])
+            cands=find_candidates(mid,entry.get('parents',[]),local_known=known_map.get(mid,[]))
+            resolved.append({'id':mid,'candidates':cands})
+        return {'items':resolved}
+    if action=='workshop_search':
+        from dependency_sources import search_workshop
+        return {'results':search_workshop(str(p.get('query',''))[:120])}
     env.idle()
     if action=='commit':env.commit(name,p['draft'])
     elif action=='import':
@@ -395,6 +408,12 @@ def perform(action,p):
                 except ValueError:continue
         if id not in supplied:raise ValueError('该条目未提供适用于当前游戏版本的 '+id)
         return dict(env.scan(),state=public_state(name))
+    elif action=='fetch_batch':
+        from workshop_sync import fetch_batch
+        wids=[str(x) for x in p.get('items',[])[:30]]
+        batch_res=fetch_batch(STORE,wids)
+        scanned=env.scan()
+        return dict(scanned,state=public_state(name),downloaded=list(batch_res['downloaded'].keys()),failed=batch_res['failed'])
     elif action=='rollback':env.rollback(name,target_key=p.get('targetKey'))
     elif action=='launch':env.launch(name)
     elif action=='confirm':env.confirm(name)
