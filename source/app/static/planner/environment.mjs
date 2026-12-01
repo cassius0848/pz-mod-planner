@@ -1,64 +1,59 @@
-// Only the loopback desktop launcher has access to files and game processes.
-export function connectEnvironment({library,draft,missingIds,parents,saveLock,onState,disableMods}) {
-  const el=id=>document.getElementById(id);
-  const local=location.hostname==='127.0.0.1' && location.protocol==='http:';
-  if(!local)return null;
-  const fragment=new URLSearchParams(location.hash.slice(1));
-  let token=fragment.get('env');
-  if(token){sessionStorage.setItem('environment-key',token);history.replaceState(null,'',location.pathname);}
-  else token=sessionStorage.getItem('environment-key');
-  if(!token)return null;
-  let current=null,busy=false,scanned=false;
-  el('environment').hidden=false;
-  const name=()=>el('env-name').value.trim()||'默认玩法';
-  async function call(action,data={}) {
-    const response=await fetch('/environment',{method:'POST',headers:{'Content-Type':'application/json','X-Planner-Token':token},body:JSON.stringify({name:name(),action,...data})});
-    const obj=await response.json();
-    if(!response.ok)throw Error(obj.error||'环境服务不可用');return obj;
+// Headless loopback bridge to environment_server.py (drives unified main UI without duplicate panels).
+export function connectEnvironment({ getProfileName, library, draft, missingIds, parents, saveLock, onState, onMessage, onBusy }) {
+  const local = location.hostname === '127.0.0.1' && location.protocol === 'http:';
+  if (!local) return null;
+  const fragment = new URLSearchParams(location.hash.slice(1));
+  let token = fragment.get('env');
+  if (token) {
+    sessionStorage.setItem('environment-key', token);
+    history.replaceState(null, '', location.pathname);
+  } else {
+    token = sessionStorage.getItem('environment-key');
   }
-  const message=text=>{el('env-message').textContent=text;};
-  function paint(s){
-    current=s;
-    el('env-names').replaceChildren(...(s.profiles||[]).map(p=>new Option(p,p)));
-    const driftText=s.lastDrift?.length?` · 已兼容更新 ${s.lastDrift.length} 项`:'';
-    el('env-state').textContent=s.active
-      ? '已原子锁定 '+s.order.length+' 个模组 · Build '+s.version+driftText+' · '+(s.running?'隔离游戏运行中':s.confirmed?'✓ 已验证存档稳定':s.ended?(s.fatalCrash?'⚠ 上次异常退出':'已退出，可标记为稳定锚点'):'待启动验证')
-      : '尚未提交锁定方案';
-    for(const id of ['env-play','env-share','env-diagnose'])el(id).disabled=!s.active||s.running;
-    const canRollback = !!(s.good || (s.history && s.history.length > 1));
-    el('env-back').disabled=!canRollback||s.running;
-    el('env-good').disabled=!s.ended||s.trial||s.exit!==0||s.confirmed;
-    const d=s.diagnosis;
-    el('env-trial').disabled=!d||d.next===null||!!d.awaiting||s.running;
-    for(const id of ['env-pass','env-fail'])el(id).disabled=!d?.awaiting||d.awaiting!==s.lastRun||!s.ended;
-    const culprits = d?.culprits?.length ? d.culprits : (s.fatalCrash && s.suspects?.length ? [s.suspects[0]] : []);
-    const culpritBtn = el('env-disable-culprit');
-    culpritBtn.hidden = !culprits.length || s.running;
-    if (culprits.length) {
-      culpritBtn.textContent = '⚡ 一键禁用元凶模组（' + culprits.join('、') + '）并重排';
-      culpritBtn.onclick = () => { disableMods?.(culprits); message('已禁用 ' + culprits.join('、') + '，可点击一键挂载开玩。'); };
-    }
-    const stepText = d && d.next !== null ? `第 ${(d.step||0)+1} 步（预计剩余 ${d.estimatedSteps||1} 步，当前嫌疑池 ${d.candidates.length} 项）：` : '';
-    el('env-issue').textContent=(s.suspects?.length?'崩溃日志线索指向：'+s.suspects.join('、')+'。 ':'')+
-      (d?.baseFailed?'纯净无模组环境也复现异常，请检查游戏本体或显卡驱动。':
-       d?.next===null?(d.interaction?'定位到双模组组合冲突：':'已精准定位元凶模组：')+(d.culprits||d.candidates).join('、'):
-       d?stepText+'本轮沙盒测试 '+(d.baseline?'纯净原版基准环境':d.next.length+' 个模组及必要前置'):'');
+  if (!token) return null;
+
+  let current = null, busy = false, scanned = false;
+  const say = text => onMessage?.(text);
+
+  async function call(action, data = {}) {
+    const response = await fetch('/environment', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'X-Planner-Token': token },
+      body: JSON.stringify({ name: getProfileName() || '默认玩法', action, ...data })
+    });
+    const obj = await response.json();
+    if (!response.ok) throw Error(obj.error || '本机环境服务暂不可用');
+    return obj;
+  }
+
+  function updateState(s) {
+    current = s;
     onState?.(s);
   }
-  async function run(label,fn){
-    if(busy)return;
-    busy=true;el('env-controls').disabled=true;message(label);
-    try{await fn();}catch(error){message(error.message);}
-    finally{busy=false;el('env-controls').disabled=false;}
+
+  function applyScan(s, preserve = false, useSaved = true) {
+    scanned = true;
+    library(s, preserve, useSaved);
+    updateState(s.state);
   }
-  function scanData(s,preserve=false,useSaved=true){
-    scanned=true;library(s,preserve,useSaved);paint(s.state);
+
+  async function runTask(label, fn) {
+    if (busy) return null;
+    busy = true;
+    onBusy?.(true);
+    if (label) say(label);
+    try {
+      return await fn();
+    } catch (err) {
+      say('⚠ ' + err.message);
+      throw err;
+    } finally {
+      busy = false;
+      onBusy?.(false);
+    }
   }
-  const handle=(id,label,fn)=>el(id).onclick=()=>run(label,fn);
-  const state=async()=>paint(await call('state'));
-  handle('env-scan','正在扫描本机游戏版本与模组库…',async()=>{scanData(await call('scan'));message('已同步本机隔离环境与模组目录。');});
-  el('env-name').onchange=()=>run('切换隔离配置流派…',async()=>{if(scanned)scanData(await call('scan'));else await state();message('已切换至独立配置与存档空间：'+name());});
-  async function fillRequirements(){
+
+  async function fillRequirements() {
     const BATCH_LIMIT = 6;
     let totalFetched = 0;
     const attempted = new Set();
@@ -67,85 +62,114 @@ export function connectEnvironment({library,draft,missingIds,parents,saveLock,on
       if (!allTodo.length) break;
       const batch = allTodo.slice(0, BATCH_LIMIT);
       batch.forEach(i => attempted.add(i));
-      message(`第 ${round + 1} 批核心前置检索（本批限额 ${batch.length} 项 / 剩余 ${allTodo.length} 项，单次合并查询防限流）…`);
+      say(`正在检索缺失前置（第 ${round + 1} 批，共 ${batch.length} 项）…`);
       const res = await call('resolve_missing', { mods: batch.map(id => ({ id, parents: parents(id) })) });
       const batchItems = [];
       const unresolved = [];
       for (const entry of res.items || []) {
-        if (entry.candidates?.length) {
-          batchItems.push(entry.candidates[0].item);
-        } else {
-          unresolved.push(entry.id);
-        }
+        if (entry.candidates?.length) batchItems.push(entry.candidates[0].item);
+        else unresolved.push(entry.id);
       }
       if (batchItems.length) {
-        message(`正在通过 SteamCMD 下载第 ${round + 1} 批关键前置（${batchItems.length} 项）…`);
+        say(`正在通过 SteamCMD 下载 ${batchItems.length} 个前置包…`);
         const dl = await call('fetch_batch', { items: batchItems });
-        scanData(dl, true, false);
+        applyScan(dl, true, false);
         totalFetched += (dl.downloaded || []).length;
       }
       if (unresolved.length && !batchItems.length) {
-        throw Error(`部分前置暂未在离线索引命中（${unresolved.join('、')}），请点击右上角「🔍 创意工坊搜索补齐」按层处理。`);
+        throw Error(`前置「${unresolved.join('、')}」需在创意工坊窗口确认下载`);
       }
     }
     return totalFetched;
   }
-  async function adopt(){
-    if(!scanned)throw Error('请先扫描本机环境。');
-    await fillRequirements();const d=draft();paint(await call('commit',{draft:d}));
+
+  async function adoptInternal() {
+    if (!scanned) applyScan(await call('scan'));
+    await fillRequirements();
+    const d = draft();
+    updateState(await call('commit', { draft: d }));
   }
-  handle('env-adopt','正在执行起飞前静态安检并生成原子提交…',async()=>{await adopt();message('已生成原子提交并锁定文件哈希。');});
-  handle('env-start','正在补齐前置、执行静态安检并动态挂载模组…',async()=>{
-    await adopt();paint(await call('launch'));message('只读动态挂载完成，隔离游戏已启动！退出后自动卸载无痕。');
-  });
-  handle('env-play','正在通过硬链接镜像与动态目录联接瞬间启动…',async()=>{
-    if(!current?.active)throw Error('请先采纳或导入方案。');
-    paint(await call('launch'));message('隔离单人游戏已启动，游戏本体保持 100% 只读。');
-  });
-  handle('env-back','正在执行秒级原子回滚…',async()=>{paint(await call('rollback'));if(scanned)scanData(await call('scan'));message('已秒级回退到上次稳定状态与对应存档检查点。');});
-  handle('env-good','记录稳定检查点…',async()=>{paint(await call('confirm'));message('当前提交与对应存档已设为黄金回退锚点。');});
-  handle('env-share','生成确定性环境锁文件…',async()=>{await saveLock('pz-environment.lock.json',await call('export'));message('确定性环境锁已导出，可直接分享给新手一键同步。');});
-  el('env-import').onchange=e=>{const f=e.target.files[0];e.target.value='';if(f)run('正在校验锁文件并自动同步缺失创意工坊包…',async()=>{
-    const lock=JSON.parse(await f.text());paint(await call('import',{lock,sync:true,allowDrift:true}));scanData(await call('scan'));message('锁文件导入并同步完成！可直接点击一键挂载开玩。');
-  });};
-  handle('env-fetch','正在自动补齐缺失前置框架…',async()=>{
-    const count=await fillRequirements();
-    message(count?`已自动拉取并补全 ${count} 个前置框架，加载顺序已更新。`:'当前组合所需前置均已齐全。');
-  });
-  for(const [id,action,failed] of [['env-diagnose','diagnose'],['env-trial','trial'],['env-pass','feedback',false],['env-fail','feedback',true]])
-    handle(id,'正在推进自动二分排查…',async()=>{paint(await call(action,{failed}));message(action==='trial'?'隔离排查沙盒已启动，不会影响您的正式存档。':'已按二分反馈缩小嫌疑范围。');});
-  handle('env-refresh','正在读取运行与崩溃分析结果…',async()=>{await state();message('会话状态与崩溃日志线索已刷新。');});
-  run('正在连接本机只读隔离环境…',async()=>{await state();scanData(await call('scan'));message('本机只读硬链接隔离层已就绪，支持零污染动态挂载开玩。');});
-  setInterval(()=>{if(!busy&&!document.hidden&&current?.running)run('游戏运行中…',async()=>{await state();message(current.running?'隔离游戏运行中。':'游戏已退出，动态挂载已自动无痕卸载。');});},5000);
+
+  // Initial auto-connect & scan
+  runTask('正在连接本机游戏环境…', async () => {
+    updateState(await call('state'));
+    applyScan(await call('scan'));
+    say('');
+  }).catch(() => {});
+
+  // Poll game exit cleanly while running
+  setInterval(() => {
+    if (!busy && !document.hidden && current?.running) {
+      runTask('', async () => {
+        updateState(await call('state'));
+        if (!current.running) say('游戏已退出，临时挂载已自动清理。');
+      }).catch(() => {});
+    }
+  }, 5000);
+
   return {
     available: true,
-    quickStart: () => el('env-start').click(),
-    fetchMissing: () => el('env-fetch').click(),
+    getState: () => current,
+    isBusy: () => busy,
+    rescan: () => runTask('正在扫描本机模组库…', async () => {
+      applyScan(await call('scan'));
+      say('✓ 已同步本机模组目录。');
+    }),
+    quickStart: () => runTask('正在校验并挂载启动游戏…', async () => {
+      await adoptInternal();
+      updateState(await call('launch'));
+      say('✓ 隔离游戏已启动（本体零改动，退出自动卸载）。');
+    }),
+    fetchMissing: () => runTask('正在自动补齐缺失前置…', async () => {
+      const n = await fillRequirements();
+      say(n ? `✓ 已补齐 ${n} 个前置模组。` : '✓ 所需前置均已齐全。');
+    }),
     resolveMissing: mods => call('resolve_missing', { mods }),
     searchWorkshop: query => call('workshop_search', { query }),
-    downloadWorkshopItems: async items => {
-      let result = null;
-      await run(`正在通过 SteamCMD 下载 ${items.length} 个创意工坊模组并加入本地库…`, async () => {
-        result = await call('fetch_batch', { items });
-        scanData(result, true, false);
-        message(`成功下载并添加 ${(result.downloaded || []).length} 个创意工坊包！`);
-      });
+    downloadWorkshopItems: async items => runTask(`正在下载 ${items.length} 个工坊模组…`, async () => {
+      const result = await call('fetch_batch', { items });
+      applyScan(result, true, false);
+      say(`✓ 已下载并加入 ${(result.downloaded || []).length} 个模组。`);
       return result;
-    },
-    uninstallMods: async ({ mods, cleanResiduals, unsubscribe }) => {
-      let result = null;
-      await run(`正在彻底卸载删除 ${mods.length} 个模组${cleanResiduals ? '并清理残留缓存与配置' : ''}…`, async () => {
-        result = await call('uninstall', { mods, cleanResiduals, unsubscribe });
-        scanData(result, true, false);
-        const rep = result.uninstallReport || {};
-        message(`已卸载 ${(rep.removedIds || mods).length} 个模组（删除 ${rep.removedDirsCount || 0} 个目录${cleanResiduals ? `，清理 ${rep.residualsCleaned || 0} 处残留` : ''}）。`);
-      });
+    }),
+    uninstallMods: ({ mods, cleanResiduals, unsubscribe }) => runTask(`正在卸载 ${mods.length} 个模组…`, async () => {
+      const result = await call('uninstall', { mods, cleanResiduals, unsubscribe });
+      applyScan(result, true, false);
       return result;
-    },
-    rollbackTo: targetKey => run('正在回滚至指定原子提交…', async () => { paint(await call('rollback', { targetKey })); if (scanned) scanData(await call('scan')); message('已回滚至所选提交。'); }),
-    switchProfile: targetName => run('切换配置流派…', async () => { el('env-name').value = targetName; if (scanned) scanData(await call('scan')); else await state(); message('已切换至流派：' + targetName); }),
-    createProfile: (targetName, cloneFrom) => run('创建隔离流派…', async () => { el('env-name').value = targetName; paint(await call('profile_create', { targetName, cloneFrom })); if (scanned) scanData(await call('scan')); message('已创建独立隔离流派：' + targetName); }),
-    importLock: lock => run('导入并同步确定性环境锁…', async () => { paint(await call('import', { lock, sync: true, allowDrift: true })); scanData(await call('scan')); message('环境锁已导入并完成前置同步！'); }),
-    exportLock: () => el('env-share').click()
+    }),
+    rollback: (targetKey = undefined) => runTask('正在回退到上一稳定状态…', async () => {
+      updateState(await call('rollback', targetKey ? { targetKey } : {}));
+      if (scanned) applyScan(await call('scan'));
+      say('✓ 已回退至选定历史版本。');
+    }),
+    markGood: () => runTask('正在记录稳定存档点…', async () => {
+      updateState(await call('confirm'));
+      say('✓ 已设为稳定回退锚点。');
+    }),
+    switchProfile: () => runTask('正在切换流派…', async () => {
+      if (scanned) applyScan(await call('scan'));
+      else updateState(await call('state'));
+      say('✓ 已切换流派：' + getProfileName());
+    }),
+    createProfile: (targetName, cloneFrom) => runTask('正在创建新流派…', async () => {
+      updateState(await call('profile_create', { targetName, cloneFrom }));
+      if (scanned) applyScan(await call('scan'));
+      say('✓ 已创建独立流派：' + targetName);
+    }),
+    importLock: lock => runTask('正在导入配置并同步缺失模组…', async () => {
+      updateState(await call('import', { lock, sync: true, allowDrift: true }));
+      applyScan(await call('scan'));
+      say('✓ 配置已完整导入并同步就绪！');
+    }),
+    exportLock: () => runTask('正在导出配置…', async () => {
+      const data = await call('export');
+      await saveLock(`${getProfileName() || 'pz'}.lock.json`, data);
+      say('✓ 配置已导出（并已自动备份至项目 exports 目录）。');
+    }),
+    diagnose: (action, failed = false) => runTask('正在执行沙盒排查…', async () => {
+      const s = await call(action, { failed });
+      updateState(s);
+      return s;
+    })
   };
 }

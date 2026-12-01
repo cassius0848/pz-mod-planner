@@ -2,72 +2,146 @@
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>组合规划 · Project Zomboid</title>
+<title>模组管理 · Project Zomboid</title>
 <link rel="stylesheet" href="planner.css">
 </head>
 <body><main class="planner-home">
-<header class="plan-header"><div><h1>模组声明式环境与组合规划器</h1><p>把确定性留给算法，把容错率留给文件系统，把一键开玩留给玩家。</p></div><div class="header-actions"><button id="workshop-open">🔍 创意工坊搜索补齐</button><button id="graph-open" disabled>查看冲突模组关系</button><button id="workspace-options">工作台选项</button></div></header>
-<section class="imports" aria-label="配置隔离与模组来源">
-<label class="version">配置流派 <select id="portable-profile" aria-label="隔离配置流派"><option value="默认玩法">默认玩法</option><option value="原版画质增强">原版画质增强</option><option value="魔改爽玩">魔改爽玩</option></select></label>
-<button id="profile-new" title="新建独立配置流派">＋ 新建流派</button>
-<button id="profile-clone" title="克隆当前配置到新流派">克隆流派</button>
-<span class="sep-dot" aria-hidden="true">|</span>
-<label class="pick primary-pick">添加模组目录<input type="file" id="folder" webkitdirectory multiple></label>
-<label class="pick">读取 default.txt<input type="file" id="profile" accept=".txt"></label>
-<label class="version">游戏版本 <input id="version" value="41.78.16" aria-label="目标游戏版本"></label>
-<button id="lock-export" disabled>导出确定性锁文件</button>
-<label class="pick">导入锁文件<input type="file" id="lock-import" accept=".json"></label></section>
-<p id="source"></p>
-<section class="readiness-card idle" id="readiness-banner" aria-label="起飞前静态安检与一键开玩">
-<div class="readiness-top">
-  <div><span class="readiness-pill" id="readiness-badge">待载入</span><strong id="readiness-title">等待读取模组目录或导入社区锁文件</strong><p id="readiness-sub">系统将自动完成依赖补全、DAG 拓扑排序、覆盖权裁决与起飞前静态安检。</p></div>
-  <div class="readiness-cta">
-    <button id="hero-adopt-export" class="primary-pick" disabled>⚡ 一键采纳推荐方案</button>
-    <button id="portable-rollback" disabled title="秒级回退到上一次提交的稳定状态">⏪ 一键回退上次提交</button>
+<header class="plan-header">
+  <div class="brand-bar">
+    <h1>Project Zomboid 模组管理</h1>
+    <span id="env-conn-dot" class="conn-pill">离线模式</span>
+    <span class="sep-dot" aria-hidden="true">|</span>
+    <select id="portable-profile" aria-label="配置流派"></select>
+    <button id="profile-new" type="button" title="新建独立配置流派">＋ 新流派</button>
   </div>
-</div>
-<div class="preflight-pills" id="preflight-pills"></div>
-<div class="quick-fixes" id="quick-fixes"></div>
-</section>
-<section class="env-panel" id="environment" hidden aria-label="隔离游戏环境"><fieldset id="env-controls"><legend>只读动态挂载 · 隔离游戏环境（本体零污染）</legend>
-<div class="env-bar"><label>隔离流派 <input id="env-name" list="env-names" value="默认玩法" maxlength="64"></label><datalist id="env-names"></datalist>
-<button id="env-scan">扫描本机环境</button><button id="env-start" class="primary-pick">⚡ 一键挂载开玩</button><button id="env-adopt">原子提交锁定</button><button id="env-play" disabled>启动已锁定环境</button>
-<button id="env-back" disabled>⏪ 秒级回退上次可玩</button><button id="env-fetch">自动拉取缺失前置</button></div><p id="env-state"></p><p id="env-message" role="status"></p>
-<details><summary>环境锁分享、验证检查点与自动二分排错</summary><div class="env-bar"><button id="env-refresh">刷新会话状态</button><button id="env-good" disabled>✓ 标记当前存档可玩（设为回退锚点）</button>
-<button id="env-share" disabled>导出社区验证锁文件</button><label class="pick">导入锁文件并自动同步<input type="file" id="env-import" accept=".json"></label></div>
-<p>崩溃自动二分排错（Auto-Bisect）：基于依赖图与崩溃日志线索对数级（O(log₂N)）定位元凶，使用独立沙盒绝不污染真实存档。</p><div class="env-bar"><button id="env-diagnose" disabled>开始自动二分排查</button><button id="env-trial" disabled>启动本轮排查沙盒</button><button id="env-pass" disabled>✓ 本轮未闪退</button><button id="env-fail" disabled>✕ 仍然闪退</button><button id="env-disable-culprit" hidden class="primary-pick">一键禁用定位到的元凶模组</button></div><p id="env-issue"></p></details>
-</fieldset></section>
-<div class="utility-drawers">
-<details class="panel compact-drawer" id="commit-drawer"><summary>原子状态提交记录与秒级回滚（Git-like Commits） <span id="commit-count">0 次提交</span></summary><div id="commit-list" class="commit-list"><p>每次采纳或切换模组组合都会生成原子快照，闪退时可一键秒级回退。</p></div></details>
-<details class="panel compact-drawer" id="crash-drawer"><summary>崩溃日志秒级定位与离线二分排错助手（CTD Quick Pinpoint）</summary>
-<div class="crash-box">
-  <div class="env-bar"><label class="pick">读取 console.txt / DebugLog<input type="file" id="log-file" accept=".txt,.log"></label><button id="portable-bisect-start" disabled>启动引导式二分排查</button><button id="portable-bisect-pass" hidden>✓ 未复现</button><button id="portable-bisect-fail" hidden>✕ 仍闪退</button><button id="portable-bisect-export" hidden>导出本轮测试 default.txt</button></div>
-  <div id="log-result"></div>
-  <div id="portable-bisect-status"></div>
-</div></details>
-</div>
-<div class="plan-columns"><section class="library panel" aria-labelledby="library-title">
-<header><h2 id="library-title">已下载模组（按功能大类排列）</h2><span id="library-count"></span></header>
-<div class="tools"><input type="search" id="search" aria-label="查找模组" placeholder="查找名称或 Mod ID"><label>大类 <select id="cat-filter"><option value="all">全部功能大类</option></select></label><label>状态 <select id="filter"><option value="all">全部模组</option><option value="in">已启用</option><option value="out">未启用</option><option value="changed">与原配置有变化</option></select></label></div>
-<div id="batch-bar" class="batch-bar">
-  <span id="batch-hint" class="batch-hint">💡 勾选框支持单选、按住 Shift 连选、或按住鼠标上下滑动批量勾选</span>
-  <div id="batch-actions" class="batch-actions" hidden>
-    <strong id="batch-count">已选 0 项</strong>
-    <button id="batch-must" type="button">批量必选</button>
-    <button id="batch-off" type="button">批量禁用</button>
-    <button id="batch-uninstall" type="button" class="danger-btn">🗑️ 一键卸载删除</button>
-    <button id="batch-clear" type="button">取消选择</button>
+  <div class="header-actions">
+    <label class="pick">导入<input type="file" id="unified-import" accept=".json,.txt"></label>
+    <button id="lock-export" type="button" disabled>导出</button>
+    <button id="workshop-open" type="button">创意工坊</button>
+    <button id="graph-open" type="button" disabled>冲突 (0)</button>
+    <button id="rescue-open" type="button">排错与历史</button>
+    <button id="workspace-options" type="button" title="更多设置" aria-label="更多设置">⋯</button>
   </div>
-</div>
-<div class="list-scroll"><table id="mod-table"><thead><tr><th class="sel-head"><input type="checkbox" id="select-all-mods" title="全选 / 取消全选当前列表" aria-label="全选当前列表模组"></th><th>模组</th><th>保留偏好</th><th>规划结果</th></tr></thead><tbody id="mods"></tbody></table><div id="empty-list"><p>选择 Steam 的 108600 目录或本地 mods 目录，开始规划。</p><button id="demo">试用车辆互斥示例</button></div><p id="no-match" hidden>没有符合筛选条件的模组。</p></div>
-<details id="advanced"><summary>玩法要求与手动规则</summary><label>每行至少启用一个模组 ID，多个候选用逗号分隔<textarea id="groups" placeholder="VehiclePackA, VehiclePackB"></textarea></label><details><summary>添加手动规则</summary><div class="controls"><label>模组 ID<input id="left" list="ids"></label><label>关系<select id="ruleType"><option value="clashes">与之互斥</option><option value="requires">需要</option><option value="after">在其后加载</option></select></label><label>目标 ID<input id="right" list="ids"></label><button id="addRule">添加规则</button></div><div id="manual"></div></details><datalist id="ids"></datalist></details>
+</header>
+
+<section class="readiness-card idle" id="readiness-banner" aria-label="运行状态与启动">
+  <div class="readiness-top">
+    <div class="readiness-msg">
+      <span class="readiness-pill" id="readiness-badge">待载入</span>
+      <strong id="readiness-title">尚未载入模组</strong>
+      <span id="readiness-sub" class="readiness-sub-inline"></span>
+      <div class="quick-fixes" id="quick-fixes"></div>
+    </div>
+    <div class="readiness-cta">
+      <button id="portable-rollback" type="button" disabled title="退回上一次正常状态">⏪ 回退</button>
+      <button id="hero-adopt-export" type="button" class="primary-pick" disabled>▶ 启动游戏</button>
+    </div>
+  </div>
 </section>
-<section class="recommend panel" aria-labelledby="recommend-title"><header><h2 id="recommend-title">推荐组合</h2><button id="solve">重新计算</button></header>
-<p id="status" role="status"></p><div id="result"></div><footer><button class="primary-pick" id="export" disabled>导出 PZMM 配置</button></footer></section></div></main>
-<dialog id="settings" class="plan-dialog"><div class="dialog-head"><h2>工作台选项</h2><button data-close aria-label="关闭选项">×</button></div><div class="option-list"><button id="save">保存工作台</button><label class="pick">恢复工作台<input id="restore" type="file" accept=".json"></label><button id="small-demo">载入车辆示例</button><button id="atlas-demo">载入大型示例</button><button id="clear">清空工作台</button></div></dialog>
-<dialog id="relation" class="plan-dialog"><div class="dialog-head"><h2 id="focus">关系详情</h2><button data-close aria-label="关闭详情">×</button></div><div id="edges"></div></dialog>
-<dialog id="uninstall-dialog" class="plan-dialog uninstall-modal" aria-label="卸载删除模组确认">
-  <div class="dialog-head"><h2>🗑️ 一键卸载删除模组</h2><button data-close aria-label="关闭卸载窗口">×</button></div>
+
+<div class="plan-columns">
+  <section class="library panel" aria-labelledby="library-title">
+    <header><h2 id="library-title">全部模组</h2><span id="library-count"></span></header>
+    <div class="tools">
+      <input type="search" id="search" aria-label="搜索模组" placeholder="搜索名称或 ID…">
+      <select id="cat-filter" aria-label="功能分类"><option value="all">全部分类</option></select>
+      <select id="filter" aria-label="启用状态"><option value="all">全部状态</option><option value="in">已启用</option><option value="out">未启用</option></select>
+    </div>
+    <div id="batch-bar" class="batch-bar">
+      <div id="batch-hint" class="batch-hint-wrap">
+        <span class="batch-hint">上下滑动勾选框可批量多选</span>
+        <button id="batch-triage-unused" type="button" class="inline-triage-btn" hidden>＋ 试拼未启用模组</button>
+      </div>
+      <div id="batch-actions" class="batch-actions" hidden>
+        <strong id="batch-count">已选 0 项</strong>
+        <button id="batch-triage" type="button" class="primary-pick">试拼加入</button>
+        <button id="batch-off" type="button">禁用</button>
+        <button id="batch-uninstall" type="button" class="danger-btn">卸载删除</button>
+        <button id="batch-clear" type="button">取消</button>
+      </div>
+    </div>
+    <div class="list-scroll">
+      <table id="mod-table">
+        <thead><tr><th class="sel-head"><input type="checkbox" id="select-all-mods" title="全选当前列表" aria-label="全选"></th><th>模组</th><th class="act-head">操作</th></tr></thead>
+        <tbody id="mods"></tbody>
+      </table>
+      <div id="empty-list">
+        <p>双击项目根目录的 <b>Open planner.cmd</b> 自动读取本机游戏，或手动选择模组文件夹。</p>
+        <div class="env-bar">
+          <label class="pick primary-pick">选择模组文件夹<input type="file" id="empty-folder-pick" webkitdirectory multiple></label>
+          <button id="demo" type="button">查看示例</button>
+        </div>
+      </div>
+      <p id="no-match" hidden>没有匹配的模组。</p>
+    </div>
+  </section>
+
+  <section class="recommend panel" aria-labelledby="recommend-title">
+    <header>
+      <div class="rec-head-left">
+        <h2 id="recommend-title">启用顺序</h2>
+        <span id="base-shield-pill" class="base-shield-pill" hidden title="批量添加新模组时，现行列表默认受保护不被顶掉">🔒 底座保护</span>
+      </div>
+      <button id="bulk-import-open" type="button" class="inline-triage-btn" disabled>＋ 批量添加</button>
+    </header>
+    <p id="status" role="status"></p>
+    <div id="result"></div>
+  </section>
+</div>
+</main>
+
+<dialog id="settings" class="plan-dialog">
+  <div class="dialog-head"><h2>更多设置</h2><button data-close aria-label="关闭">×</button></div>
+  <div class="ws-body">
+    <div class="env-bar">
+      <button id="opt-rescan" type="button" hidden class="primary-pick">重新扫描本机模组</button>
+      <label class="pick">添加本地模组目录<input type="file" id="folder" webkitdirectory multiple></label>
+      <button id="profile-clone" type="button">克隆当前流派</button>
+    </div>
+    <div class="env-bar">
+      <label class="version">目标游戏版本 <input id="version" value="42.22" aria-label="目标游戏版本"></label>
+      <button id="small-demo" type="button">载入示例</button>
+      <button id="clear" type="button">清空列表</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="relation" class="plan-dialog">
+  <div class="dialog-head"><h2 id="focus">模组详情</h2><button data-close aria-label="关闭">×</button></div>
+  <div id="edges"></div>
+</dialog>
+
+<dialog id="rescue-dialog" class="plan-dialog workshop-modal" aria-label="闪退排错与历史回退">
+  <div class="dialog-head"><h2>排错与历史记录</h2><button data-close aria-label="关闭">×</button></div>
+  <div class="ws-body">
+    <div class="ws-section">
+      <div class="ws-sec-head">
+        <strong>闪退定位与二分排查</strong>
+        <label class="pick">读取 console.txt 日志<input type="file" id="log-file" accept=".txt,.log"></label>
+      </div>
+      <p id="rescue-summary" class="bucket-sub">游戏闪退时，可在此读取报错日志直接抓出坏模组，或用独立沙盒折半试跑定位（不影响正式存档）。</p>
+      <div id="log-result"></div>
+      <div class="env-bar">
+        <button id="bisect-start-btn" type="button" disabled>开始折半排查</button>
+        <button id="bisect-trial-btn" type="button" class="primary-pick" hidden>启动本轮测试</button>
+        <button id="bisect-pass-btn" type="button" hidden>✓ 未闪退</button>
+        <button id="bisect-fail-btn" type="button" hidden>✕ 仍闪退</button>
+        <button id="bisect-disable-btn" type="button" class="primary-pick" hidden>禁用定位到的元凶</button>
+      </div>
+      <div id="bisect-status-text" class="bucket-sub"></div>
+    </div>
+    <div class="ws-section">
+      <div class="ws-sec-head">
+        <strong>历史记录（<span id="commit-count">0</span>）</strong>
+        <button id="mark-good-btn" type="button" hidden>✓ 标记当前存档稳定</button>
+      </div>
+      <div id="commit-list" class="commit-list"></div>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="uninstall-dialog" class="plan-dialog uninstall-modal" aria-label="卸载删除确认">
+  <div class="dialog-head"><h2>卸载删除模组</h2><button data-close aria-label="关闭">×</button></div>
   <div class="ws-body">
     <p id="uninstall-summary" class="uninstall-summary"></p>
     <div id="uninstall-dep-warn" class="semantic-card high" hidden></div>
@@ -75,56 +149,97 @@
     <label class="clean-option">
       <input type="checkbox" id="uninstall-residuals" checked>
       <div>
-        <strong>同时彻底清理相关残留文件（推荐）</strong>
-        <small>一并清除隔离包缓存（packages / mount-cache）、default.txt 与工作台幽灵引用、以及 Zomboid/Lua 下同名的模组残留配置文件。<b>绝不触碰任何游戏存档（Saves）</b>。</small>
+        <strong>同时清理残留缓存与配置（推荐）</strong>
+        <small>清除包缓存、default.txt 旧引用及同名 Lua 配置，绝不触碰游戏存档（Saves）。</small>
       </div>
     </label>
     <label class="clean-option" id="uninstall-unsub-wrap">
       <input type="checkbox" id="uninstall-unsub" checked>
       <div>
-        <strong>同步在运行中的 Steam 客户端取消创意工坊订阅</strong>
-        <small>防止删除本地目录后 Steam 在后台再次自动重新下载该模组。</small>
+        <strong>同步在 Steam 取消订阅</strong>
+        <small>防止删除后 Steam 自动重下。</small>
       </div>
     </label>
     <div class="uninstall-footer">
       <button type="button" data-close>取消</button>
-      <button type="button" id="confirm-uninstall" class="danger-btn">🗑️ 确认彻底卸载删除</button>
+      <button type="button" id="confirm-uninstall" class="danger-btn">确认卸载</button>
     </div>
   </div>
 </dialog>
-<dialog id="workshop-dialog" class="plan-dialog workshop-modal" aria-label="创意工坊搜索与缺失文件一键下载">
-  <div class="dialog-head"><h2>🔍 创意工坊搜索与缺失前置一键下载</h2><button data-close aria-label="关闭工坊窗口">×</button></div>
+
+<dialog id="workshop-dialog" class="plan-dialog workshop-modal" aria-label="创意工坊">
+  <div class="dialog-head"><h2>创意工坊搜索与补齐</h2><button data-close aria-label="关闭">×</button></div>
   <div class="ws-body">
     <p id="ws-status" class="ws-status" role="status"></p>
     <div id="ws-missing-section" class="ws-section">
       <div class="ws-sec-head">
-        <strong>待补齐的缺失前置与缺文件模组</strong>
-        <button id="ws-download-all" class="primary-pick" hidden>⚡ 一键全部下载并加入列表</button>
+        <strong>缺失前置</strong>
+        <button id="ws-download-all" type="button" class="primary-pick" hidden>一键下载本批</button>
       </div>
       <div id="ws-missing-list" class="ws-list"></div>
     </div>
     <div class="ws-section">
-      <strong>主动搜索创意工坊（支持 Mod ID、关键词或工坊链接 / 数字 ID · 内置 6.7 万条索引）</strong>
+      <strong>搜索工坊（支持 Mod ID、名称或工坊编号）</strong>
       <div class="ws-search-bar">
-        <input id="ws-query" type="search" placeholder="例如：tsarslib、ModOptions 或 2392709985">
-        <button id="ws-search-btn" class="primary-pick">搜索工坊</button>
+        <input id="ws-query" type="search" placeholder="如：tsarslib、ModOptions 或 2392709985">
+        <button id="ws-search-btn" type="button" class="primary-pick">搜索</button>
       </div>
       <div id="ws-results" class="ws-list"></div>
     </div>
   </div>
 </dialog>
-<dialog id="graph-view" aria-label="模组冲突关系视图"><header class="topbar">
-  <div class="brand"><span class="mark" aria-hidden="true">⌁</span> 冲突模组关系视图 <span class="slash">·</span> <span id="context"></span></div>
-  <div class="scope-tabs" role="group" aria-label="冲突类型筛选">
-    <button id="scope-all" class="active">全部冲突关系</button>
-    <button id="scope-hard">硬互斥与缺前置</button>
-    <button id="scope-order">顺序敏感覆盖</button>
+
+<dialog id="triage-dialog" class="plan-dialog triage-modal" aria-label="批量添加分拣">
+  <div class="dialog-head">
+    <h2>批量添加分拣</h2>
+    <button data-close aria-label="关闭">×</button>
   </div>
-  <div class="meters" aria-label="冲突统计">
-    <span title="不能共存的互斥或缺少前置"><small>硬冲突</small><b id="m-hard" class="has-alert">0</b></span>
-    <span title="修改同一功能文件、先后顺序决定谁生效的关系"><small>顺序覆盖</small><b id="m-override">0</b></span>
-    <button id="close-graph" class="close-blueprint">返回主界面 ×</button>
+  <div class="triage-body">
+    <div id="triage-base-banner" class="triage-base-banner"></div>
+    <details id="triage-paste-drawer" class="triage-paste-drawer">
+      <summary>从合集文件或粘贴 ID 列表导入</summary>
+      <div class="triage-source-controls">
+        <div class="env-bar">
+          <button type="button" id="triage-pick-unused" class="primary-pick">试拼全部未启用模组</button>
+          <label class="pick">读取 default.txt<input type="file" id="triage-profile-file" accept=".txt"></label>
+        </div>
+        <textarea id="triage-paste-ids" rows="3" placeholder="粘贴 Mod ID 列表（逗号、换行或 mod = xxx 格式均可）"></textarea>
+        <div class="env-bar"><button type="button" id="triage-run-paste">开始分拣</button></div>
+      </div>
+    </details>
+    <div id="triage-bucket-tabs" class="triage-bucket-tabs" role="tablist">
+      <button type="button" data-bucket="all" class="active">全部</button>
+      <button type="button" data-bucket="green" id="tab-bucket-green">🟢 可直装</button>
+      <button type="button" data-bucket="yellow" id="tab-bucket-yellow">🟡 需选一</button>
+      <button type="button" data-bucket="red" id="tab-bucket-red">🔴 已隔离</button>
+    </div>
+    <div id="triage-buckets" class="triage-buckets"></div>
   </div>
-</header>
-<div id="conflict-board" class="conflict-board"></div></dialog>
-<script type="module" src="ui.mjs"></script></body></html>
+  <div class="triage-footer">
+    <div id="triage-live-summary" class="triage-live-summary"></div>
+    <div class="triage-footer-btns">
+      <button type="button" data-close>取消</button>
+      <button type="button" id="triage-confirm" class="primary-pick">一键并入</button>
+    </div>
+  </div>
+</dialog>
+
+<dialog id="graph-view" aria-label="冲突检查">
+  <header class="topbar">
+    <div class="brand"><span class="mark" aria-hidden="true">⌁</span> 冲突检查 <span class="slash">·</span> <span id="context"></span></div>
+    <div class="scope-tabs" role="group">
+      <button id="scope-all" class="active">全部</button>
+      <button id="scope-hard">互斥与缺前置</button>
+      <button id="scope-order">同名覆盖</button>
+    </div>
+    <div class="meters">
+      <span><small>硬冲突</small><b id="m-hard" class="has-alert">0</b></span>
+      <span><small>覆盖</small><b id="m-override">0</b></span>
+      <button id="close-graph" class="close-blueprint">关闭 ×</button>
+    </div>
+  </header>
+  <div id="conflict-board" class="conflict-board"></div>
+</dialog>
+
+<script type="module" src="ui.mjs"></script>
+</body></html>

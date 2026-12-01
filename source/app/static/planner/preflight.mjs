@@ -22,8 +22,8 @@ export function runPreflightCheck({ rows, solution, lastSolve, state, overlaps }
   if (!rows.length) {
     return {
       level: 'idle',
-      title: '等待导入模组库或选择预设配置',
-      subtitle: '导入模组目录、环境锁文件或点击下方示例，算法将在毫秒内给出零报错加载方案。',
+      title: '尚未载入模组',
+      subtitle: '连接本机游戏或选择模组文件夹即可自动排好顺序。',
       checks: [],
       quickFixes: [],
       overrides: [],
@@ -88,7 +88,7 @@ export function runPreflightCheck({ rows, solution, lastSolve, state, overlaps }
     if (disabledDeps.length) {
       quickFixes.push({
         id: 'enable_disabled_deps',
-        label: `一键恢复被禁用的前置框架（${disabledDeps.map(d => d.id).join('、')}）`,
+        label: `启用所需前置（${disabledDeps.map(d => d.id).join('、')}）`,
         kind: 'enable_deps',
         ids: disabledDeps.map(d => d.id)
       });
@@ -96,7 +96,7 @@ export function runPreflightCheck({ rows, solution, lastSolve, state, overlaps }
     if (uninstalledIds.length) {
       quickFixes.push({
         id: 'fetch_missing_deps',
-        label: `一键在创意工坊搜索并下载缺失前置（${uninstalledIds.slice(0, 3).join('、')}${uninstalledIds.length > 3 ? ` 等 ${uninstalledIds.length} 项` : ''}）`,
+        label: `补齐缺失前置（${uninstalledIds.slice(0, 3).join('、')}${uninstalledIds.length > 3 ? ` 等 ${uninstalledIds.length} 项` : ''}）`,
         kind: 'fetch_deps',
         ids: uninstalledIds
       });
@@ -126,7 +126,7 @@ export function runPreflightCheck({ rows, solution, lastSolve, state, overlaps }
         const bname = by.get(bid)?.name || bid;
         quickFixes.push({
           id: 'disable_blocker_' + bid,
-          label: `点掉阻断项「${bname}」恢复绿灯链路`,
+          label: `禁用冲突项「${bname}」`,
           kind: 'disable_mod',
           ids: [bid]
         });
@@ -188,7 +188,7 @@ export function runPreflightCheck({ rows, solution, lastSolve, state, overlaps }
     });
     quickFixes.push({
       id: 'sync_maps',
-      label: '一键同步地图加载清单（保留原版兜底）',
+      label: '同步地图顺序',
       kind: 'sync_maps',
       maps: syncedMaps
     });
@@ -224,7 +224,7 @@ export function runPreflightCheck({ rows, solution, lastSolve, state, overlaps }
     });
     quickFixes.push({
       id: 'adopt_override_order',
-      label: `一键采纳 ${swappable.length} 处推荐覆盖顺序`,
+      label: `优化 ${swappable.length} 处覆盖顺序`,
       kind: 'swap_overrides',
       swaps: swappable
     });
@@ -250,12 +250,12 @@ export function runPreflightCheck({ rows, solution, lastSolve, state, overlaps }
   const hasWarn = !hasError && (missingDeps.length > 0 || !!lastSolve?.tieInfo || swappable.length > 0 || mapsUnsynced);
   const level = hasError ? 'blocked' : hasWarn ? 'warn' : 'ready';
   const title = level === 'ready'
-    ? `可稳定启动 · 已锁定最优加载链路（${solution.length} 个模组）`
+    ? `已就绪 · ${solution.length} 个模组无冲突`
     : level === 'warn'
-    ? `可启动（有 ${quickFixes.length || 1} 项推荐优化可一键采纳）`
-    : `存在启动阻断项 · 请点击下方一键修复`;
+    ? `可启动 · ${quickFixes.length || 1} 项可优化`
+    : `存在冲突阻断`;
   const subtitle = level === 'ready'
-    ? (autoDeps.length ? `算法已自动补全 ${autoDeps.length} 个前置框架并完成拓扑排序，零已知阻断冲突。` : '所有依赖、版本与覆盖顺序均已通过静态安检，可直接开玩。')
+    ? (autoDeps.length ? `已自动补齐 ${autoDeps.length} 个前置` : '')
     : level === 'warn'
     ? (lastSolve?.tieInfo ? lastSolve.tieInfo.reason : checks.find(c => c.severity === 'warn')?.detail || '')
     : (lastSolve?.reason || checks.find(c => !c.ok)?.detail || '');

@@ -191,8 +191,8 @@ export function setupTelemetry(openMod, actOnMod) {
     if (showHard && hardCount > 0) {
       const sec = make('section', undefined, 'conflict-section');
       sec.append(
-        make('h3', `🔴 硬冲突与缺失前置（共 ${hardCount} 组 · 不能同时生效）`, 'conflict-sec-title hard'),
-        make('p', '以下模组之间存在硬互斥或缺少前置。正常无冲突的模组已全部隐藏，您只需处理下面这几组：', 'conflict-sec-desc')
+        make('h3', `🔴 互斥与缺前置（${hardCount} 组）`, 'conflict-sec-title hard'),
+        make('p', '正常模组已隐藏，仅列出不能共存或缺少前置的模组对：', 'conflict-sec-desc')
       );
       for (const m of data.missingReqConflicts) sec.append(renderMissingReq(m));
       for (const e of data.hardConflicts) sec.append(renderHardPair(e));
@@ -202,8 +202,8 @@ export function setupTelemetry(openMod, actOnMod) {
     if (showOrder && orderCount > 0) {
       const sec = make('section', undefined, 'conflict-section');
       sec.append(
-        make('h3', `🟠 顺序敏感型覆盖关系（共 ${orderCount} 组 · 当前排列可运行，但先后顺序决定谁生效）`, 'conflict-sec-title over'),
-        make('p', '为什么有些模组当前不报错但其实有关系？因为它们修改了同一批文件——排在右边的后加载模组覆盖了左边。如果您发现左边模组的部分功能没生效，点击「调到后面」即可切换生效方：', 'conflict-sec-desc')
+        make('h3', `🟠 同名覆盖关系（${orderCount} 组）`, 'conflict-sec-title over'),
+        make('p', '右侧后加载的模组会覆盖左侧的同名文件，可点击「调到后面」切换生效方：', 'conflict-sec-desc')
       );
       for (const e of data.orderConflicts) sec.append(renderOrderPair(e));
       board.append(sec);

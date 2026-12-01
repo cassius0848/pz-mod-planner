@@ -1,32 +1,5 @@
-import {classifyMediaDomain} from './overlaps.mjs';
+import {classifyMediaDomain,filterMeaningfulOverlapFiles} from './overlaps.mjs';
 import {classifyModCatalog} from './categories.mjs';
-
-// Explicitly fictional metadata, passed through the same scanner and solver as an imported library.
-export function atlasExample() {
-  const modules=[
-    ['KnoxCore','ItemAPI','WorldAPI','SpawnTables','EventBus','RecipeKit','TileIndex','SoundBank'],
-    ['FieldManual','GearSlots','ToolRack','RationKit','CampStove','RainBarrel','FieldRadio','CabinLights'],
-    ['RoadAtlas','MapSymbols','CreekTiles','RailYard','RiverBridge','TownSigns','ForestPaths','OldHighway'],
-    ['VehicleAPI','AxleKit','MotorPool','FuelGauge','RoadPatrol','TransitVan','TrailBike','TrailerKit'],
-    ['WeatherBus','WindModel','ColdFront','StormLayer','CloudCover','RainTracks','NightFog','ClearSkies'],
-    ['SurvivalKit','MedShelf','FirstAid','WaterFilter','CraftBench','PantryList','SupplyCrate','WatchTower']
-  ].flat();
-  const files=[], paths=[], active=[];
-  modules.forEach((id,i)=>{
-    const folder='示例/mods/'+id+'/';
-    const deps=new Set();
-    if(i>0)deps.add(modules[Math.floor((i-1)/3)]);
-    if(i>7){deps.add(modules[i%7]);deps.add(modules[Math.floor(i/2)]);}
-    if(i>15)deps.add(modules[(i*5)%13]);
-    const clash=id==='RoadPatrol'?'\nincompatible=TrailBike':id==='NightFog'?'\nincompatible=ClearSkies':'';
-    files.push({path:folder+'mod.info',text:'id='+id+'\nname='+id+'\nrequire='+[...deps].join(',')+clash});
-    if(i<9||i%4!==3)active.push(id);
-    if(['CabinLights','NightFog'].includes(id))for(const f of ['WorldLight.lua','LampGrid.lua','Interior.lua'])paths.push(folder+'media/lua/client/'+f);
-    if(['CreekTiles','RiverBridge'].includes(id))paths.push(folder+'media/maps/creek/world_30_25.lotpack');
-    if(['GearSlots','SurvivalKit'].includes(id))paths.push(folder+'media/anims_x/bob/skeleton_idle.anim');
-  });
-  return {infos:files,paths,active,choices:[['KnoxCore','must'],['RoadPatrol','high'],['NightFog','high']]};
-}
 
 /**
  * Build a strictly conflict-focused relationship model.
@@ -78,8 +51,10 @@ export function makeAtlas(rows,evidence,overlaps,order,solver=null,choicesList=[
     return pairs.get(key);
   }
   for(const rule of evidence){const p=pair(rule.from,rule.to);if(p)p.rules.push(rule);}
-  for(const n of nodes)for(const [other,files] of overlaps(n.id)){
+  for(const n of nodes)for(const [other,rawFiles] of overlaps(n.id)){
     if(n.index>by.get(other)?.index)continue;
+    const files=filterMeaningfulOverlapFiles(rawFiles,n.row,by.get(other)?.row);
+    if(!files.length)continue;
     const p=pair(n.id,other);
     if(p)p.files=files.map(key=>({key,from:overlaps.original?.(p.from,key)||key,to:overlaps.original?.(p.to,key)||key}));
   }

@@ -12,6 +12,10 @@ from datetime import datetime
 BLOCK = 1024 * 1024
 ROOT = Path(__file__).resolve().parents[2]
 STORE = ROOT / 'snapshots'
+LOCAL_TMP = ROOT / 'cache' / 'tmp'
+LOCAL_TMP.mkdir(parents=True, exist_ok=True)
+os.environ['TEMP'] = os.environ['TMP'] = str(LOCAL_TMP)
+tempfile.tempdir = str(LOCAL_TMP)
 
 
 def read_file(path, destination=None):

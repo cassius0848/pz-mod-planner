@@ -24,7 +24,9 @@ VALID_ROSTER_LOG=(
 
 class EnvironmentTests(unittest.TestCase):
     def setUp(self):
-        self.tmp=tempfile.TemporaryDirectory()
+        local_tmp=Path(__file__).resolve().parents[2]/'cache'/'tmp'
+        local_tmp.mkdir(parents=True,exist_ok=True)
+        self.tmp=tempfile.TemporaryDirectory(dir=local_tmp)
         self.addCleanup(self.tmp.cleanup)
         self.root=Path(self.tmp.name);self.game=self.root/'game';self.game.mkdir()
         (self.game/'projectzomboid.jar').write_bytes(b'game')

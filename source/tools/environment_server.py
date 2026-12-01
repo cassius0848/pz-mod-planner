@@ -7,6 +7,7 @@ from pathlib import Path
 import secrets
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import urllib.request
@@ -15,6 +16,10 @@ from loadout_env import Environments, atomic, checksum, force_rmtree, preflight_
 
 ROOT=Path(__file__).resolve().parents[2]
 STORE=ROOT/'environments'
+LOCAL_TMP=ROOT/'cache'/'tmp'
+LOCAL_TMP.mkdir(parents=True,exist_ok=True)
+os.environ['TEMP']=os.environ['TMP']=str(LOCAL_TMP)
+tempfile.tempdir=str(LOCAL_TMP)
 env=Environments(STORE)
 gate=threading.Lock()
 token=secrets.token_urlsafe(32)
@@ -370,7 +375,12 @@ def perform(action,p):
         if not key:raise ValueError('请先采纳并锁定当前方案')
         lock=env.lock(key)
         verified=bool(info['good']==key and info['goodRun'])
-        return {'format':'pz-share-1','sha256':key,'lock':lock,'publisherVerified':verified,'profileName':name}
+        payload={'format':'pz-share-1','sha256':key,'lock':lock,'publisherVerified':verified,'profileName':name}
+        exports_dir=ROOT/'exports'
+        exports_dir.mkdir(parents=True,exist_ok=True)
+        safe_name=''.join(ch if ch not in '<>:"/\\|?*' else '_' for ch in name).strip() or 'profile'
+        atomic(exports_dir/f'{safe_name}-{key[:8]}.pz-lock.json',payload)
+        return payload
     if action=='lookup':
         from dependency_sources import find_candidates
         from loadout_env import modid

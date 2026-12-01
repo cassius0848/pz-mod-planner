@@ -3,9 +3,9 @@ import {readFileSync, writeFileSync, unlinkSync, existsSync} from 'node:fs';
 import {execFileSync} from 'node:child_process';
 import {join, resolve, dirname} from 'node:path';
 import {fileURLToPath} from 'node:url';
-import {plan,arrange,analyzeDependencies} from '../static/planner/engine.mjs';
+import {plan,arrange,analyzeDependencies,triageBulkImport} from '../static/planner/engine.mjs';
 import {parseProfile,makeRows} from '../static/planner/catalog.mjs';
-import {mediaIndex,summarizeSemanticOverlaps} from '../static/planner/overlaps.mjs';
+import {mediaIndex,summarizeSemanticOverlaps,inferModRelations,filterMeaningfulOverlapFiles} from '../static/planner/overlaps.mjs';
 import {classifyModCatalog,MOD_CATEGORIES} from '../static/planner/categories.mjs';
 import {runPreflightCheck,analyzeCrashLogText,createPortableBisect} from '../static/planner/preflight.mjs';
 import {makeAtlas} from '../static/planner/atlas-data.mjs';
@@ -143,8 +143,129 @@ for(let run=0;run<400;run++){
   assert.deepEqual(res.best?.score,optimum,'oracle sample '+run);
 }
 
-// Validate bundled portable/planner.html inline ES module syntax (zero identifier collisions)
+// Test engine-additive file filtering, asymmetric load-order inference, bridge patches & 3-bucket bulk triage
+{
+  const modA = row('SkillJournal', { name: 'Skill Recovery Journal' });
+  const modB = row('BeehiveMod', { name: 'ShelterHold Beehive' });
+  const modB_CN = row('BeehiveMod_CN', { name: 'ShelterHold Beehive 简中汉化' });
+  assert.deepEqual(
+    filterMeaningfulOverlapFiles(['media/sandbox-options.txt', 'media/fileguidtable.xml', 'media/lua/shared/translate/ch/ig_ui_ch.txt'], modA, modB),
+    [],
+    'Unrelated mods sharing engine-merged sandbox-options.txt or translate tables must not produce false conflicts'
+  );
+  assert.equal(
+    filterMeaningfulOverlapFiles(['media/lua/shared/translate/ch/ig_ui_ch.txt'], modB, modB_CN).length,
+    1,
+    'Localization patch sharing translate files with its parent mod must preserve order relationship'
+  );
+
+  // Build bulk-import scenario covering:
+  // 1) Protected Base core framework (`CoreLib` supporting 4 active base mods) + replaceable base slot (`OldTown`)
+  // 2) Asymmetric containment (`GlobalTex` 20 files -> `BodyDetail` 5 files, 4 shared)
+  // 3) Twin undeclared variants (`PerfA` vs `PerfB`, 6/6 identical files)
+  // 4) 1-vs-k asymmetric clash (`OverhaulX` clashes with `Sub1`, `Sub2`, `Sub3`)
+  // 5) Compatibility Bridge Patch (`BridgeAB` bridging `MapAlpha` + `MapBeta` lot collision!)
+  // 6) 3-way combination cycle (`BaseAnchor -> Cyc1 -> Cyc2 -> BaseAnchor`)
+  // 7) Broken B41 legacy mod & missing-prereq mod -> Red Bucket
+  const bulkRows = [
+    row('CoreLib', { name: 'Core Framework', on: true }),
+    row('BaseSub1', { requires: ['CoreLib'], on: true }),
+    row('BaseSub2', { requires: ['CoreLib'], on: true }),
+    row('BaseSub3', { requires: ['CoreLib'], on: true }),
+    row('BaseAnchor', { requires: ['CoreLib'], on: true }),
+    row('OldTown', { name: '旧河畔改建', on: true }),
+    row('MapAlpha', { name: '阿尔法镇地图', on: true, source: 'mods/MapAlpha/mod.info' }),
+    // Incoming candidates:
+    row('MapBeta', { name: '贝塔镇地图', source: 'mods/MapBeta/mod.info' }),
+    row('BridgeAB', { name: 'Alpha+Beta 地图兼容补丁', requires: ['MapAlpha', 'MapBeta'], source: 'mods/BridgeAB/mod.info' }),
+    row('GlobalTex', { name: '全游戏贴图优化大包', source: 'mods/GlobalTex/mod.info' }),
+    row('BodyDetail', { name: '人物身体细节贴图', source: 'mods/BodyDetail/mod.info' }),
+    row('PerfA', { name: '画质均衡版', source: 'mods/PerfA/mod.info' }),
+    row('PerfB', { name: '极限帧率版', source: 'mods/PerfB/mod.info' }),
+    row('OverhaulX', { name: '大型匪徒大修', clashes: ['Sub1', 'Sub2', 'Sub3'] }),
+    row('Sub1', { name: '潜行增强件 1' }),
+    row('Sub2', { name: '帧率优化件 2' }),
+    row('Sub3', { name: '战术翻滚件 3' }),
+    row('NewTown', { name: '新河畔扩建', clashes: ['OldTown'] }),
+    row('TrollCoreBreaker', { name: '破坏核心底座模组', clashes: ['CoreLib'] }),
+    row('Cyc1', { name: '环路组件 1', after: ['BaseAnchor'] }),
+    row('Cyc2', { name: '环路组件 2', after: ['Cyc1'], before: ['BaseAnchor'] }),
+    row('TriA', { name: '三方环 A', after: ['TriC'] }),
+    row('TriB', { name: '三方环 B', after: ['TriA'] }),
+    row('TriC', { name: '三方环 C', after: ['TriB'] }),
+    row('LegacyB41', { name: '旧版 B41 模组', problem: '未找到适用版本目录' }),
+    row('NeedGhostLib', { name: '缺前置新枪包', requires: ['GhostLib_NotInstalled'] })
+  ];
+  const bulkPaths = [
+    'mods/MapAlpha/media/maps/Knox/world_30_25.lotpack',
+    'mods/MapBeta/media/maps/Knox/world_30_25.lotpack',
+    ...Array.from({ length: 20 }, (_, i) => `mods/GlobalTex/media/textures/tex_${i}.png`),
+    ...Array.from({ length: 4 }, (_, i) => `mods/BodyDetail/media/textures/tex_${i}.png`),
+    'mods/BodyDetail/media/textures/body_unique.png',
+    ...Array.from({ length: 6 }, (_, i) => `mods/PerfA/media/scripts/perf_${i}.txt`),
+    ...Array.from({ length: 6 }, (_, i) => `mods/PerfB/media/scripts/perf_${i}.txt`)
+  ];
+  const bulkIdx = mediaIndex(bulkRows, bulkPaths);
+  const hints = inferModRelations(bulkRows, bulkIdx);
+
+  // Twin variant PerfA <-> PerfB inferred automatically even without incompatible=
+  assert.ok(hints.inferredClashes.some(c => (c.a === 'PerfA' && c.b === 'PerfB') || (c.a === 'PerfB' && c.b === 'PerfA')));
+  // Asymmetric order GlobalTex -> BodyDetail inferred automatically
+  assert.ok(hints.softOrderEdges.some(e => e.earlier === 'GlobalTex' && e.later === 'BodyDetail'));
+  // Bridge patch BridgeAB discovered automatically
+  assert.ok(hints.bridgePatches.some(b => b.patchId === 'BridgeAB'));
+
+  const baseActive = ['CoreLib', 'BaseSub1', 'BaseSub2', 'BaseSub3', 'BaseAnchor', 'OldTown', 'MapAlpha'];
+  const incomingAll = ['MapBeta', 'GlobalTex', 'BodyDetail', 'PerfA', 'PerfB', 'OverhaulX', 'Sub1', 'Sub2', 'Sub3', 'NewTown', 'TrollCoreBreaker', 'Cyc1', 'Cyc2', 'TriA', 'TriB', 'TriC', 'LegacyB41', 'NeedGhostLib'];
+  const tri = triageBulkImport(bulkRows, baseActive, incomingAll, { relationHints: hints });
+
+  // 1) MapBeta bridged by BridgeAB -> MapBeta lands in Green Bucket AND BridgeAB snaps on!
+  assert.ok(tri.green.some(g => g.id === 'MapBeta'), 'Bridged MapBeta must enter Green Bucket');
+  assert.ok(tri.defaultPreview.activeBridges.some(b => b.patchId === 'BridgeAB'), 'BridgeAB must auto-snap on');
+  const previewOrd = tri.defaultPreview.finalOrder;
+  assert.ok(previewOrd.indexOf('MapAlpha') < previewOrd.indexOf('BridgeAB') && previewOrd.indexOf('MapBeta') < previewOrd.indexOf('BridgeAB'), 'BridgeAB must load after both parents');
+
+  // 2) GlobalTex & BodyDetail both enter Green Bucket, and GlobalTex loads BEFORE BodyDetail!
+  assert.ok(tri.green.some(g => g.id === 'GlobalTex') && tri.green.some(g => g.id === 'BodyDetail'));
+  assert.ok(previewOrd.indexOf('GlobalTex') < previewOrd.indexOf('BodyDetail'), 'GlobalTex must be ordered before BodyDetail');
+
+  // 3) Protected Base preserved 100% by default (OldTown kept, NewTown offered in Yellow `base_replace` card)
+  assert.deepEqual(tri.defaultPreview.replacedBaseIds, [], 'Default triage must never evict existing base mods');
+  assert.ok(previewOrd.includes('OldTown') && !previewOrd.includes('NewTown'));
+  const replaceCard = tri.yellow.find(y => y.kind === 'base_replace');
+  assert.ok(replaceCard, 'Replaceable base conflict must produce base_replace Yellow card');
+  const swappedPreview = tri.evaluateSelection({ [replaceCard.cardId]: 1 });
+  assert.equal(swappedPreview.valid, true);
+  assert.ok(swappedPreview.finalOrder.includes('NewTown') && swappedPreview.replacedBaseIds.includes('OldTown'));
+
+  // 4) 1-vs-3 asymmetric group (`Sub1 + Sub2 + Sub3` vs `OverhaulX`) offers both options and picks 3-mod compatible pack by default
+  const asymCard = tri.yellow.find(y => y.kind === 'asymmetric_group');
+  assert.ok(asymCard && asymCard.options.length >= 3);
+  assert.equal(asymCard.options[0].enableIds.length, 3);
+  assert.deepEqual(asymCard.options[1].enableIds, ['OverhaulX']);
+
+  // 5) 3-way combination cycle (`BaseAnchor -> Cyc1 -> Cyc2 -> BaseAnchor`) caught into `combo_cycle` Yellow card!
+  assert.ok(tri.yellow.some(y => y.kind === 'combo_cycle'), '3-way combination cycle must be caught and split cleanly');
+
+  // 6) Red bucket quarantines TrollCoreBreaker (clashes with 5-mod CoreLib), LegacyB41, and NeedGhostLib
+  const redIds = new Set(tri.red.map(r => r.id));
+  assert.ok(redIds.has('TrollCoreBreaker') && redIds.has('LegacyB41') && redIds.has('NeedGhostLib'));
+  assert.equal(tri.defaultPreview.valid, true);
+}
+
+// Validate DOM ID references across index.html, ui.mjs, and telemetry.mjs + bundled portable/planner.html syntax
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), '../../..');
+const staticDir = join(rootDir, 'source', 'app', 'static', 'planner');
+const indexHtml = readFileSync(join(staticDir, 'index.html'), 'utf8');
+const htmlIds = new Set([...indexHtml.matchAll(/\bid="([^"]+)"/g)].map(m => m[1]));
+htmlIds.add('move-note'); // dynamically created inside renderPlan()
+for (const srcName of ['ui.mjs', 'telemetry.mjs', 'environment.mjs']) {
+  const code = readFileSync(join(staticDir, srcName), 'utf8');
+  for (const m of code.matchAll(/(?<!\.)\b(?:el|get)\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+    assert.ok(htmlIds.has(m[1]), `Missing DOM id="${m[1]}" in index.html (referenced in ${srcName})`);
+  }
+}
+
 const portableHtmlPath = join(rootDir, 'portable', 'planner.html');
 if (existsSync(portableHtmlPath)) {
   const html = readFileSync(portableHtmlPath, 'utf8');
