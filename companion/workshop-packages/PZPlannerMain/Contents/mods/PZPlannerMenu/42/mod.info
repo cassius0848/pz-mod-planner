@@ -1,0 +1,7 @@
+name=PZ Mod Planner - In-Game Main Menu Manager
+id=PZPlannerMenu
+description=在游戏主菜单首页植入「◆ 大强模组管理」入口：积木式一键开关、自动防冲突排序、批量导入红黄绿试拼、游戏内一键定位订阅缺失前置、流派预设与一键回退。
+poster=poster.png
+modversion=1.0.0
+versionMin=42.0
+require=\PZPlannerCore,\PZWorkshopIndex

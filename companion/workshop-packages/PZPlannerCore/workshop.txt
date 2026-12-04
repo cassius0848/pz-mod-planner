@@ -1,0 +1,12 @@
+version=1
+title=[B42/B41] 大强模组管理 - 前置核心算法与诊断库 (PZPlannerCore)
+description=[h1]大强模组管理器 · 前置核心算法与诊断库 (PZPlannerCore)[/h1]
+description=本包为《大强模组管理器（首页内置版）》的前置 1 核心算法库，纯 Lua 编写，零外部副作用：
+description=[list]
+description=[*] 9 大模组职能自动识别与彩色标签归类（框架/地图/载具/武器/角色/玩法/界面/视听/补丁）
+description=[*] 确定性 DAG 拓扑排序与隐式汉化/兼容补丁自动置后挂载
+description=[*] 底座锁护「红/黄/绿」三格批量试拼与极大独立集无冲突求解
+description=[*] 毫秒级全链路操作/检索/读写耗时与错误瀑布流追踪
+description=[/list]
+tags=Build 42;Build 41;Framework;QoL
+visibility=unlisted

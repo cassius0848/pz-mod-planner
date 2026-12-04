@@ -1,0 +1,11 @@
+version=1
+title=[B42/B41] 大强模组管理 - 离线工坊字典库 (PZWorkshopIndex)
+description=[h1]大强模组管理器 · 离线 7.5 万工坊前置字典库 (PZWorkshopIndex)[/h1]
+description=解决僵毁模组管理最大痛点：mod.info 只声明 require=ModID 英文名，不写创意工坊数字 ID！
+description=[list]
+description=[*] 内置 64 哈希分片按需懒加载（启动耗时 0ms，不占常驻内存）
+description=[*] 覆盖 67,000+ 创意工坊条目、75,400+ ModID 精确映射
+description=[*] 支持在游戏内直接唤起 Steam 覆盖层打开缺失前置页面一键点击订阅
+description=[/list]
+tags=Build 42;Build 41;Framework;QoL
+visibility=unlisted
