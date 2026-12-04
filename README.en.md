@@ -1,6 +1,6 @@
 # Project Zomboid Mod Manager & Read-Only Isolation Layer
 
-[简体中文](README.md) | **English**
+[简体中文](README.md) | **English** · **[Steam Workshop In-Game Single Mod →](https://steamcommunity.com/sharedfiles/filedetails/?id=3850408498)**
 
 > **Core Principle**: Leave determinism to algorithms, fault-tolerance to the filesystem, and one-click play to the player.
 

@@ -1,6 +1,6 @@
 # Project Zomboid 大强兼模组管理工具
 
-**简体中文** | [English](README.en.md)
+**简体中文** | [English](README.en.md) · **[Steam 创意工坊内置单包直装 →](https://steamcommunity.com/sharedfiles/filedetails/?id=3850408498)**
 
 
 ## 3 步极速上手
