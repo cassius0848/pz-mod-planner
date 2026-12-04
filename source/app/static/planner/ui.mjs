@@ -24,19 +24,39 @@ let modCategories = new Map(), collapsedCategories = new Set(), lastSolve = null
 let checkedMods = new Set(), visibleRowOrder = [], lastSelectedId = '', dragSelect = null, suppressCheckboxClick = false;
 let activeTriage = null, triageChoices = {}, triageBucketFilter = 'all', triageExtraMaps = [], triageRawOverwrite = null;
 let monitor = null, envBridge = null, desktopState = null, envBusy = false, portableBisect = null, lastLogClues = [];
+const clientTelemetry = [];
+function pushClientTelemetry(entry) {
+  clientTelemetry.push({
+    startedAt: entry.startedAt || new Date().toISOString(),
+    ...entry
+  });
+  if (clientTelemetry.length > 200) clientTelemetry.shift();
+}
 
 const STORAGE_KEY = 'pz-declarative-profiles-v1';
 let activeProfileName = '默认玩法';
 
 function loadLocalStore() {
+  const t0 = performance.now();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
+    const ms = Number((performance.now() - t0).toFixed(3));
+    if (ms >= 1) pushClientTelemetry({ category: 'db.local_read', name: 'localStorage.getItem', durationMs: ms, bytes: raw ? raw.length : 0, status: 'ok' });
     if (raw) return JSON.parse(raw);
-  } catch {}
+  } catch (err) {
+    pushClientTelemetry({ category: 'db.local_read', name: 'localStorage.getItem', durationMs: Number((performance.now() - t0).toFixed(3)), status: 'error', errorMessage: err.message });
+  }
   return { profiles: { '默认玩法': null, '原版画质增强': null, '魔改爽玩': null }, commits: {} };
 }
 function saveLocalStore(data) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
+  const t0 = performance.now();
+  try {
+    const raw = JSON.stringify(data);
+    localStorage.setItem(STORAGE_KEY, raw);
+    pushClientTelemetry({ category: 'db.local_write', name: 'localStorage.setItem', durationMs: Number((performance.now() - t0).toFixed(3)), bytes: raw.length, status: 'ok', reason: '持久化本地流派与历史快照' });
+  } catch (err) {
+    pushClientTelemetry({ category: 'db.local_write', name: 'localStorage.setItem', durationMs: Number((performance.now() - t0).toFixed(3)), status: 'error', errorMessage: err.message });
+  }
 }
 function recordLocalCommit(summaryText) {
   const store = loadLocalStore();
@@ -211,6 +231,7 @@ el('workspace-options').onclick = () => el('settings').showModal();
 el('workshop-open').onclick = () => openWorkshopDialog();
 el('rescue-open').onclick = () => {
   renderRescueDialog();
+  refreshDiagnosticsPanel();
   el('rescue-dialog').showModal();
 };
 
@@ -446,9 +467,24 @@ function rebuild() {
     }
   } catch {}
 
+  const tIndex0 = performance.now();
   overlaps = mediaIndex(rows, state.paths || []);
+  const indexMs = Number((performance.now() - tIndex0).toFixed(2));
+  const tInfer0 = performance.now();
   relationHints = inferModRelations(rows, overlaps);
+  const inferMs = Number((performance.now() - tInfer0).toFixed(2));
   modCategories = classifyModCatalog(rows, overlaps);
+  if (rows.length) {
+    pushClientTelemetry({
+      category: 'ui.index',
+      name: 'catalog.index_and_infer',
+      durationMs: Number((indexMs + inferMs).toFixed(2)),
+      status: 'ok',
+      reason: `构建文件索引 ${indexMs}ms + 推导隐式关系 ${inferMs}ms`,
+      modCount: rows.length,
+      pathCount: (state.paths || []).length
+    });
+  }
 
   const catSel = el('cat-filter'), prevCat = catSel.value || 'all';
   const catCounts = new Map();
@@ -1189,9 +1225,17 @@ function renderTriageBuckets() {
 function openBulkTriageDialog(incomingIds, opts = {}) {
   if (!rows.length) return;
   const baseIds = opts.baseOverride !== undefined ? opts.baseOverride : getProtectedBaseIds();
+  const t0 = performance.now();
   activeTriage = triageBulkImport(rows, baseIds, incomingIds, {
     choices: new Map(state.choices),
     relationHints
+  });
+  pushClientTelemetry({
+    category: 'ui.triage',
+    name: 'triageBulkImport',
+    durationMs: Number((performance.now() - t0).toFixed(2)),
+    status: 'ok',
+    reason: `批量三格分拣：底座 ${activeTriage.baseIds.length} · 绿 ${activeTriage.green.length} · 黄 ${activeTriage.yellow.length} · 红 ${activeTriage.red.length}`
   });
   triageChoices = {};
   triageBucketFilter = 'all';
@@ -1577,8 +1621,18 @@ function solve() {
   }
   const choices = new Map(state.choices);
   const groups = (state.groups || '').split(/\r?\n/).map(splitIds).filter(g => g.length);
+  const tSolve0 = performance.now();
   const res = plan(rows, choices, groups);
+  const solveMs = Number((performance.now() - tSolve0).toFixed(2));
   lastSolve = res;
+  pushClientTelemetry({
+    category: 'ui.solver',
+    name: 'engine.plan',
+    durationMs: solveMs,
+    status: res.best ? 'ok' : 'error',
+    reason: res.best ? `搜索 ${res.visits} 分支 · 命中可行解` : (res.reason || '存在互斥或环路阻断'),
+    visits: res.visits
+  });
   if (!res.best) {
     renderRows();
     renderReadiness();
@@ -1793,11 +1847,129 @@ el('log-file').onchange = e => readInput(e.target, async ([file], current) => {
   }
 });
 
+const DIAG_CAT_LABELS = {
+  'api.request': 'API 网关请求',
+  'api.http': '页面加载',
+  'api.steam_batch': 'Steam 批量接口',
+  'http.outbound': '外部 HTTP 请求',
+  'http.ipc': '前后端通信',
+  'db.read': '数据库/锁读取',
+  'db.write': '数据库/锁刷盘',
+  'index.load': '6.7万索引解压',
+  'index.query': '离线索引查询',
+  'fs.scan': '全盘模组扫描',
+  'fs.game_identity': '游戏字节码校验',
+  'fs.walk_mods': '目录树遍历',
+  'fs.package': 'SHA256 封包',
+  'fs.runtime': '运行镜像构建',
+  'fs.mount_prep': '挂载语法自愈',
+  'fs.mount_batch': 'Junction 挂载',
+  'proc.steamcmd': 'SteamCMD 下载',
+  'proc.launch': '游戏进程启动',
+  'ui.index': '前端索引推导',
+  'ui.solver': '前端约束求解',
+  'ui.triage': '前端三格分拣',
+  'db.local_read': '浏览器存储读',
+  'db.local_write': '浏览器存储写'
+};
+
+async function refreshDiagnosticsPanel() {
+  const pillBox = el('diag-cat-pills'), listBox = el('diag-trace-list');
+  if (!pillBox || !listBox) return;
+  pillBox.replaceChildren();
+  listBox.replaceChildren();
+
+  if (envBridge?.available) {
+    try {
+      const rep = await envBridge.queryDiagnostics({ limit: 30 });
+      for (const c of rep.categorySummary || []) {
+        const lbl = DIAG_CAT_LABELS[c.category] || c.category;
+        const txt = `${lbl}：${c.count} 次 · 均 ${c.avgMs}ms · 峰 ${c.maxMs}ms` + (c.errorCount ? ` · 异常 ${c.errorCount}` : '');
+        pillBox.append(node('span', txt, 'diag-cat-pill' + (c.errorCount ? ' has-err' : '')));
+      }
+      const traces = rep.traces || [];
+      if (!traces.length) {
+        listBox.append(node('p', '暂无请求追踪记录。', 'bucket-sub'));
+        return;
+      }
+      for (const tr of traces) {
+        const det = node('details', undefined, 'trace-item ' + (tr.status === 'error' ? 'err' : tr.status === 'warn' ? 'warn' : 'ok'));
+        const sum = node('summary');
+        const badge = tr.status === 'error' ? '🔴 失败' : tr.status === 'warn' ? '🟡 降级' : '🟢 正常';
+        sum.append(
+          node('strong', `${badge} · ${tr.rootName}`),
+          node('span', `总耗时 ${tr.durationMs} ms` + (tr.slowestSpan ? `（最慢：${tr.slowestMs} ms）` : '') + ` · ${tr.traceId}`, 'span-meta')
+        );
+        det.append(sum);
+
+        const spansWrap = node('div', undefined, 'trace-spans');
+        for (const sp of tr.spans || []) {
+          const sline = node('div', undefined, 'span-line' + (sp.status === 'error' ? ' error' : ''));
+          const catText = DIAG_CAT_LABELS[sp.category] || sp.category;
+          const attrParts = [];
+          if (sp.attrs?.http_status) attrParts.push(`HTTP ${sp.attrs.http_status}`);
+          if (sp.attrs?.cache) attrParts.push(`缓存:${sp.attrs.cache}`);
+          if (sp.attrs?.bytes !== undefined) attrParts.push(`${sp.attrs.bytes}B`);
+          if (sp.attrs?.rx_bytes !== undefined) attrParts.push(`下行:${sp.attrs.rx_bytes}B`);
+          if (sp.errorMessage) attrParts.push(`错误:${sp.errorMessage}`);
+          const detailStr = [sp.reason, ...attrParts].filter(Boolean).join(' · ');
+          sline.append(
+            node('span', `#${sp.seq} [${catText}] ${sp.name}` + (detailStr ? ` — ${detailStr}` : '')),
+            node('span', `${sp.durationMs} ms`, 'span-meta')
+          );
+          spansWrap.append(sline);
+        }
+        det.append(spansWrap);
+        listBox.append(det);
+      }
+      return;
+    } catch (err) {
+      listBox.append(node('p', '读取本机诊断库失败：' + err.message, 'bucket-sub'));
+      return;
+    }
+  }
+
+  // Offline browser-only fallback view
+  const recent = [...clientTelemetry].reverse().slice(0, 30);
+  if (!recent.length) {
+    listBox.append(node('p', '暂无操作记录。', 'bucket-sub'));
+    return;
+  }
+  for (const item of recent) {
+    const sline = node('div', undefined, 'span-line' + (item.status === 'error' ? ' error' : ''));
+    const catText = DIAG_CAT_LABELS[item.category] || item.category;
+    sline.append(
+      node('span', `[${catText}] ${item.name}` + (item.reason ? ` — ${item.reason}` : '') + (item.errorMessage ? ` · 错误:${item.errorMessage}` : '')),
+      node('span', `${item.durationMs} ms`, 'span-meta')
+    );
+    listBox.append(sline);
+  }
+}
+
+el('diag-refresh-btn').onclick = refreshDiagnosticsPanel;
+el('diag-export-btn').onclick = async () => {
+  if (envBridge?.available) {
+    await envBridge.exportDiagnostics(clientTelemetry);
+    return;
+  }
+  await download(`pz-diagnostics-offline-${Date.now()}.json`, {
+    format: 'pz-diagnostics-offline-1',
+    exportedAt: new Date().toISOString(),
+    userAgent: navigator.userAgent,
+    activeProfile: activeProfileName,
+    clientTelemetry
+  });
+};
+
 refreshProfileSelect();
 rebuild();
 
 envBridge = connectEnvironment({
   getProfileName: () => activeProfileName,
+  onTelemetry(entry) {
+    pushClientTelemetry(entry);
+    if (el('rescue-dialog').open) refreshDiagnosticsPanel();
+  },
   library(s, preserve, useSaved) {
     const old = state;
     reset();

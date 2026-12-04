@@ -1,5 +1,5 @@
 // Headless loopback bridge to environment_server.py (drives unified main UI without duplicate panels).
-export function connectEnvironment({ getProfileName, library, draft, missingIds, parents, saveLock, onState, onMessage, onBusy }) {
+export function connectEnvironment({ getProfileName, library, draft, missingIds, parents, saveLock, onState, onMessage, onBusy, onTelemetry }) {
   const local = location.hostname === '127.0.0.1' && location.protocol === 'http:';
   if (!local) return null;
   const fragment = new URLSearchParams(location.hash.slice(1));
@@ -16,14 +16,62 @@ export function connectEnvironment({ getProfileName, library, draft, missingIds,
   const say = text => onMessage?.(text);
 
   async function call(action, data = {}) {
-    const response = await fetch('/environment', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Planner-Token': token },
-      body: JSON.stringify({ name: getProfileName() || '默认玩法', action, ...data })
-    });
-    const obj = await response.json();
-    if (!response.ok) throw Error(obj.error || '本机环境服务暂不可用');
-    return obj;
+    const traceId = `tr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const reqBody = JSON.stringify({ name: getProfileName() || '默认玩法', action, ...data });
+    const t0 = performance.now();
+    const startedAt = new Date().toISOString();
+    try {
+      const response = await fetch('/environment', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Planner-Token': token,
+          'X-Trace-Id': traceId
+        },
+        body: reqBody
+      });
+      const rawText = await response.text();
+      const clientMs = Number((performance.now() - t0).toFixed(2));
+      const serverMs = Number(response.headers.get('X-Server-Duration-Ms') || 0);
+      const obj = rawText ? JSON.parse(rawText) : {};
+      if (action !== 'diagnostics_query') {
+        onTelemetry?.({
+          traceId: response.headers.get('X-Trace-Id') || traceId,
+          category: 'http.ipc',
+          name: `POST /environment [${action}]`,
+          startedAt,
+          durationMs: clientMs,
+          serverMs,
+          ipcOverheadMs: Number(Math.max(0, clientMs - serverMs).toFixed(2)),
+          httpStatus: response.status,
+          reqBytes: reqBody.length,
+          respBytes: rawText.length,
+          status: response.ok ? 'ok' : 'error',
+          errorMessage: response.ok ? '' : (obj.error || `HTTP ${response.status}`)
+        });
+      }
+      if (!response.ok) throw Error(obj.error || '本机环境服务暂不可用');
+      return obj;
+    } catch (err) {
+      const clientMs = Number((performance.now() - t0).toFixed(2));
+      if (action !== 'diagnostics_query' && !String(err.message || '').startsWith('HTTP ')) {
+        onTelemetry?.({
+          traceId,
+          category: 'http.ipc',
+          name: `POST /environment [${action}]`,
+          startedAt,
+          durationMs: clientMs,
+          serverMs: 0,
+          ipcOverheadMs: clientMs,
+          httpStatus: 0,
+          reqBytes: reqBody.length,
+          respBytes: 0,
+          status: 'error',
+          errorMessage: err.message || String(err)
+        });
+      }
+      throw err;
+    }
   }
 
   function updateState(s) {
@@ -170,6 +218,13 @@ export function connectEnvironment({ getProfileName, library, draft, missingIds,
       const s = await call(action, { failed });
       updateState(s);
       return s;
+    }),
+    queryDiagnostics: (params = {}) => call('diagnostics_query', params),
+    exportDiagnostics: (clientTelemetry = []) => runTask('正在汇总全链路诊断报告…', async () => {
+      const bundle = await call('diagnostics_export', { clientTelemetry });
+      await saveLock(`pz-diagnostics-${Date.now()}.json`, bundle);
+      say('✓ 诊断报告已导出（同时已归档至项目 exports 目录）。');
+      return bundle;
     })
   };
 }

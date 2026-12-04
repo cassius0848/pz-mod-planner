@@ -109,7 +109,20 @@ dialog{color:var(--ink);background:var(--hud);border:1px solid #415064;width:min
 .plan-dialog #edges{padding:16px;max-height:70dvh;overflow:auto}.plan-dialog #edges small,.plan-dialog .id,.plan-dialog .paths,.plan-dialog p{color:var(--muted)}.plan-dialog .edge{border:1px solid var(--border);border-radius:4px;background:#f7f9f7;padding:5px 8px}
 #graph-view{color-scheme:dark;width:96vw;max-width:96vw;height:92dvh;max-height:92dvh;overflow:hidden;padding:0}
 .env-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.commit-list{display:grid;gap:6px;max-height:200px;overflow:auto}
+.commit-list{display:grid;gap:6px;max-height:175px;overflow:auto}
+.diag-cat-pills{display:flex;flex-wrap:wrap;gap:6px}
+.diag-cat-pill{font-size:11.5px;padding:3px 8px;border-radius:4px;border:1px solid #d5ded7;background:#f8faf8;color:var(--text)}
+.diag-cat-pill.has-err{border-color:#fca5a5;background:#fef2f2;color:#991b1b}
+.diag-trace-list{display:grid;gap:6px;max-height:220px;overflow:auto}
+.trace-item{border:1px solid #dce2dc;border-radius:5px;background:#fafbfa;padding:6px 10px!important}
+.trace-item.err{border-left:3px solid #dc2626;background:#fff8f8}
+.trace-item.warn{border-left:3px solid #d97706;background:#fffdf6}
+.trace-item.ok{border-left:3px solid #16a34a}
+.trace-item>summary{font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.trace-spans{display:grid;gap:4px;margin-top:6px;padding-top:6px;border-top:1px dashed #d5ded7;font-size:11.5px}
+.span-line{display:flex;justify-content:space-between;gap:8px;padding:3px 6px;border-radius:4px;background:#fff;border:1px solid #eef1ee;flex-wrap:wrap}
+.span-line.error{border-color:#fecaca;background:#fef2f2;color:#991b1b}
+.span-meta{color:var(--muted);font-family:monospace;font-size:11px}
 .commit-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid #e4e8e4;border-radius:5px;background:#fafbfa;font-size:13px}
 .commit-row small{color:var(--muted);display:block}.commit-tag{font-size:11px;padding:1px 6px;border-radius:4px;background:#e2e8f0}
 .commit-tag.verified{background:#dcfce7;color:#166534}.commit-tag.crashed{background:#fee2e2;color:#991b1b}

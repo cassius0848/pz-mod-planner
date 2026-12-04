@@ -115,7 +115,20 @@ dialog{color:var(--ink);background:var(--hud);border:1px solid #415064;width:min
 .plan-dialog #edges{padding:16px;max-height:70dvh;overflow:auto}.plan-dialog #edges small,.plan-dialog .id,.plan-dialog .paths,.plan-dialog p{color:var(--muted)}.plan-dialog .edge{border:1px solid var(--border);border-radius:4px;background:#f7f9f7;padding:5px 8px}
 #graph-view{color-scheme:dark;width:96vw;max-width:96vw;height:92dvh;max-height:92dvh;overflow:hidden;padding:0}
 .env-bar{display:flex;align-items:center;flex-wrap:wrap;gap:8px}
-.commit-list{display:grid;gap:6px;max-height:200px;overflow:auto}
+.commit-list{display:grid;gap:6px;max-height:175px;overflow:auto}
+.diag-cat-pills{display:flex;flex-wrap:wrap;gap:6px}
+.diag-cat-pill{font-size:11.5px;padding:3px 8px;border-radius:4px;border:1px solid #d5ded7;background:#f8faf8;color:var(--text)}
+.diag-cat-pill.has-err{border-color:#fca5a5;background:#fef2f2;color:#991b1b}
+.diag-trace-list{display:grid;gap:6px;max-height:220px;overflow:auto}
+.trace-item{border:1px solid #dce2dc;border-radius:5px;background:#fafbfa;padding:6px 10px!important}
+.trace-item.err{border-left:3px solid #dc2626;background:#fff8f8}
+.trace-item.warn{border-left:3px solid #d97706;background:#fffdf6}
+.trace-item.ok{border-left:3px solid #16a34a}
+.trace-item>summary{font-size:12.5px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.trace-spans{display:grid;gap:4px;margin-top:6px;padding-top:6px;border-top:1px dashed #d5ded7;font-size:11.5px}
+.span-line{display:flex;justify-content:space-between;gap:8px;padding:3px 6px;border-radius:4px;background:#fff;border:1px solid #eef1ee;flex-wrap:wrap}
+.span-line.error{border-color:#fecaca;background:#fef2f2;color:#991b1b}
+.span-meta{color:var(--muted);font-family:monospace;font-size:11px}
 .commit-row{display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 10px;border:1px solid #e4e8e4;border-radius:5px;background:#fafbfa;font-size:13px}
 .commit-row small{color:var(--muted);display:block}.commit-tag{font-size:11px;padding:1px 6px;border-radius:4px;background:#e2e8f0}
 .commit-tag.verified{background:#dcfce7;color:#166534}.commit-tag.crashed{background:#fee2e2;color:#991b1b}
@@ -331,6 +344,17 @@ tr.row-selected td{background:#eef7f3}body.drag-selecting,body.drag-selecting *{
         <button id="mark-good-btn" type="button" hidden>✓ 标记当前存档稳定</button>
       </div>
       <div id="commit-list" class="commit-list"></div>
+    </div>
+    <div class="ws-section">
+      <div class="ws-sec-head">
+        <strong>请求与存储耗时追踪（诊断依据）</strong>
+        <div class="env-bar">
+          <button id="diag-refresh-btn" type="button">刷新链路</button>
+          <button id="diag-export-btn" type="button" class="primary-pick">导出诊断报告</button>
+        </div>
+      </div>
+      <div id="diag-cat-pills" class="diag-cat-pills"></div>
+      <div id="diag-trace-list" class="diag-trace-list"></div>
     </div>
   </div>
 </dialog>
@@ -3007,7 +3031,7 @@ function setupTelemetry(openMod, actOnMod) {
 }
 
 // Headless loopback bridge to environment_server.py (drives unified main UI without duplicate panels).
-function connectEnvironment({ getProfileName, library, draft, missingIds, parents, saveLock, onState, onMessage, onBusy }) {
+function connectEnvironment({ getProfileName, library, draft, missingIds, parents, saveLock, onState, onMessage, onBusy, onTelemetry }) {
   const local = location.hostname === '127.0.0.1' && location.protocol === 'http:';
   if (!local) return null;
   const fragment = new URLSearchParams(location.hash.slice(1));
@@ -3024,14 +3048,62 @@ function connectEnvironment({ getProfileName, library, draft, missingIds, parent
   const say = text => onMessage?.(text);
 
   async function call(action, data = {}) {
-    const response = await fetch('/environment', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', 'X-Planner-Token': token },
-      body: JSON.stringify({ name: getProfileName() || '默认玩法', action, ...data })
-    });
-    const obj = await response.json();
-    if (!response.ok) throw Error(obj.error || '本机环境服务暂不可用');
-    return obj;
+    const traceId = `tr-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+    const reqBody = JSON.stringify({ name: getProfileName() || '默认玩法', action, ...data });
+    const t0 = performance.now();
+    const startedAt = new Date().toISOString();
+    try {
+      const response = await fetch('/environment', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'X-Planner-Token': token,
+          'X-Trace-Id': traceId
+        },
+        body: reqBody
+      });
+      const rawText = await response.text();
+      const clientMs = Number((performance.now() - t0).toFixed(2));
+      const serverMs = Number(response.headers.get('X-Server-Duration-Ms') || 0);
+      const obj = rawText ? JSON.parse(rawText) : {};
+      if (action !== 'diagnostics_query') {
+        onTelemetry?.({
+          traceId: response.headers.get('X-Trace-Id') || traceId,
+          category: 'http.ipc',
+          name: `POST /environment [${action}]`,
+          startedAt,
+          durationMs: clientMs,
+          serverMs,
+          ipcOverheadMs: Number(Math.max(0, clientMs - serverMs).toFixed(2)),
+          httpStatus: response.status,
+          reqBytes: reqBody.length,
+          respBytes: rawText.length,
+          status: response.ok ? 'ok' : 'error',
+          errorMessage: response.ok ? '' : (obj.error || `HTTP ${response.status}`)
+        });
+      }
+      if (!response.ok) throw Error(obj.error || '本机环境服务暂不可用');
+      return obj;
+    } catch (err) {
+      const clientMs = Number((performance.now() - t0).toFixed(2));
+      if (action !== 'diagnostics_query' && !String(err.message || '').startsWith('HTTP ')) {
+        onTelemetry?.({
+          traceId,
+          category: 'http.ipc',
+          name: `POST /environment [${action}]`,
+          startedAt,
+          durationMs: clientMs,
+          serverMs: 0,
+          ipcOverheadMs: clientMs,
+          httpStatus: 0,
+          reqBytes: reqBody.length,
+          respBytes: 0,
+          status: 'error',
+          errorMessage: err.message || String(err)
+        });
+      }
+      throw err;
+    }
   }
 
   function updateState(s) {
@@ -3178,6 +3250,13 @@ function connectEnvironment({ getProfileName, library, draft, missingIds, parent
       const s = await call(action, { failed });
       updateState(s);
       return s;
+    }),
+    queryDiagnostics: (params = {}) => call('diagnostics_query', params),
+    exportDiagnostics: (clientTelemetry = []) => runTask('正在汇总全链路诊断报告…', async () => {
+      const bundle = await call('diagnostics_export', { clientTelemetry });
+      await saveLock(`pz-diagnostics-${Date.now()}.json`, bundle);
+      say('✓ 诊断报告已导出（同时已归档至项目 exports 目录）。');
+      return bundle;
     })
   };
 }
@@ -3200,19 +3279,39 @@ let modCategories = new Map(), collapsedCategories = new Set(), lastSolve = null
 let checkedMods = new Set(), visibleRowOrder = [], lastSelectedId = '', dragSelect = null, suppressCheckboxClick = false;
 let activeTriage = null, triageChoices = {}, triageBucketFilter = 'all', triageExtraMaps = [], triageRawOverwrite = null;
 let monitor = null, envBridge = null, desktopState = null, envBusy = false, portableBisect = null, lastLogClues = [];
+const clientTelemetry = [];
+function pushClientTelemetry(entry) {
+  clientTelemetry.push({
+    startedAt: entry.startedAt || new Date().toISOString(),
+    ...entry
+  });
+  if (clientTelemetry.length > 200) clientTelemetry.shift();
+}
 
 const STORAGE_KEY = 'pz-declarative-profiles-v1';
 let activeProfileName = '默认玩法';
 
 function loadLocalStore() {
+  const t0 = performance.now();
   try {
     const raw = localStorage.getItem(STORAGE_KEY);
+    const ms = Number((performance.now() - t0).toFixed(3));
+    if (ms >= 1) pushClientTelemetry({ category: 'db.local_read', name: 'localStorage.getItem', durationMs: ms, bytes: raw ? raw.length : 0, status: 'ok' });
     if (raw) return JSON.parse(raw);
-  } catch {}
+  } catch (err) {
+    pushClientTelemetry({ category: 'db.local_read', name: 'localStorage.getItem', durationMs: Number((performance.now() - t0).toFixed(3)), status: 'error', errorMessage: err.message });
+  }
   return { profiles: { '默认玩法': null, '原版画质增强': null, '魔改爽玩': null }, commits: {} };
 }
 function saveLocalStore(data) {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(data)); } catch {}
+  const t0 = performance.now();
+  try {
+    const raw = JSON.stringify(data);
+    localStorage.setItem(STORAGE_KEY, raw);
+    pushClientTelemetry({ category: 'db.local_write', name: 'localStorage.setItem', durationMs: Number((performance.now() - t0).toFixed(3)), bytes: raw.length, status: 'ok', reason: '持久化本地流派与历史快照' });
+  } catch (err) {
+    pushClientTelemetry({ category: 'db.local_write', name: 'localStorage.setItem', durationMs: Number((performance.now() - t0).toFixed(3)), status: 'error', errorMessage: err.message });
+  }
 }
 function recordLocalCommit(summaryText) {
   const store = loadLocalStore();
@@ -3387,6 +3486,7 @@ el('workspace-options').onclick = () => el('settings').showModal();
 el('workshop-open').onclick = () => openWorkshopDialog();
 el('rescue-open').onclick = () => {
   renderRescueDialog();
+  refreshDiagnosticsPanel();
   el('rescue-dialog').showModal();
 };
 
@@ -3622,9 +3722,24 @@ function rebuild() {
     }
   } catch {}
 
+  const tIndex0 = performance.now();
   overlaps = mediaIndex(rows, state.paths || []);
+  const indexMs = Number((performance.now() - tIndex0).toFixed(2));
+  const tInfer0 = performance.now();
   relationHints = inferModRelations(rows, overlaps);
+  const inferMs = Number((performance.now() - tInfer0).toFixed(2));
   modCategories = classifyModCatalog(rows, overlaps);
+  if (rows.length) {
+    pushClientTelemetry({
+      category: 'ui.index',
+      name: 'catalog.index_and_infer',
+      durationMs: Number((indexMs + inferMs).toFixed(2)),
+      status: 'ok',
+      reason: `构建文件索引 ${indexMs}ms + 推导隐式关系 ${inferMs}ms`,
+      modCount: rows.length,
+      pathCount: (state.paths || []).length
+    });
+  }
 
   const catSel = el('cat-filter'), prevCat = catSel.value || 'all';
   const catCounts = new Map();
@@ -4365,9 +4480,17 @@ function renderTriageBuckets() {
 function openBulkTriageDialog(incomingIds, opts = {}) {
   if (!rows.length) return;
   const baseIds = opts.baseOverride !== undefined ? opts.baseOverride : getProtectedBaseIds();
+  const t0 = performance.now();
   activeTriage = triageBulkImport(rows, baseIds, incomingIds, {
     choices: new Map(state.choices),
     relationHints
+  });
+  pushClientTelemetry({
+    category: 'ui.triage',
+    name: 'triageBulkImport',
+    durationMs: Number((performance.now() - t0).toFixed(2)),
+    status: 'ok',
+    reason: `批量三格分拣：底座 ${activeTriage.baseIds.length} · 绿 ${activeTriage.green.length} · 黄 ${activeTriage.yellow.length} · 红 ${activeTriage.red.length}`
   });
   triageChoices = {};
   triageBucketFilter = 'all';
@@ -4753,8 +4876,18 @@ function solve() {
   }
   const choices = new Map(state.choices);
   const groups = (state.groups || '').split(/\r?\n/).map(splitIds).filter(g => g.length);
+  const tSolve0 = performance.now();
   const res = plan(rows, choices, groups);
+  const solveMs = Number((performance.now() - tSolve0).toFixed(2));
   lastSolve = res;
+  pushClientTelemetry({
+    category: 'ui.solver',
+    name: 'engine.plan',
+    durationMs: solveMs,
+    status: res.best ? 'ok' : 'error',
+    reason: res.best ? `搜索 ${res.visits} 分支 · 命中可行解` : (res.reason || '存在互斥或环路阻断'),
+    visits: res.visits
+  });
   if (!res.best) {
     renderRows();
     renderReadiness();
@@ -4969,11 +5102,129 @@ el('log-file').onchange = e => readInput(e.target, async ([file], current) => {
   }
 });
 
+const DIAG_CAT_LABELS = {
+  'api.request': 'API 网关请求',
+  'api.http': '页面加载',
+  'api.steam_batch': 'Steam 批量接口',
+  'http.outbound': '外部 HTTP 请求',
+  'http.ipc': '前后端通信',
+  'db.read': '数据库/锁读取',
+  'db.write': '数据库/锁刷盘',
+  'index.load': '6.7万索引解压',
+  'index.query': '离线索引查询',
+  'fs.scan': '全盘模组扫描',
+  'fs.game_identity': '游戏字节码校验',
+  'fs.walk_mods': '目录树遍历',
+  'fs.package': 'SHA256 封包',
+  'fs.runtime': '运行镜像构建',
+  'fs.mount_prep': '挂载语法自愈',
+  'fs.mount_batch': 'Junction 挂载',
+  'proc.steamcmd': 'SteamCMD 下载',
+  'proc.launch': '游戏进程启动',
+  'ui.index': '前端索引推导',
+  'ui.solver': '前端约束求解',
+  'ui.triage': '前端三格分拣',
+  'db.local_read': '浏览器存储读',
+  'db.local_write': '浏览器存储写'
+};
+
+async function refreshDiagnosticsPanel() {
+  const pillBox = el('diag-cat-pills'), listBox = el('diag-trace-list');
+  if (!pillBox || !listBox) return;
+  pillBox.replaceChildren();
+  listBox.replaceChildren();
+
+  if (envBridge?.available) {
+    try {
+      const rep = await envBridge.queryDiagnostics({ limit: 30 });
+      for (const c of rep.categorySummary || []) {
+        const lbl = DIAG_CAT_LABELS[c.category] || c.category;
+        const txt = `${lbl}：${c.count} 次 · 均 ${c.avgMs}ms · 峰 ${c.maxMs}ms` + (c.errorCount ? ` · 异常 ${c.errorCount}` : '');
+        pillBox.append(node('span', txt, 'diag-cat-pill' + (c.errorCount ? ' has-err' : '')));
+      }
+      const traces = rep.traces || [];
+      if (!traces.length) {
+        listBox.append(node('p', '暂无请求追踪记录。', 'bucket-sub'));
+        return;
+      }
+      for (const tr of traces) {
+        const det = node('details', undefined, 'trace-item ' + (tr.status === 'error' ? 'err' : tr.status === 'warn' ? 'warn' : 'ok'));
+        const sum = node('summary');
+        const badge = tr.status === 'error' ? '🔴 失败' : tr.status === 'warn' ? '🟡 降级' : '🟢 正常';
+        sum.append(
+          node('strong', `${badge} · ${tr.rootName}`),
+          node('span', `总耗时 ${tr.durationMs} ms` + (tr.slowestSpan ? `（最慢：${tr.slowestMs} ms）` : '') + ` · ${tr.traceId}`, 'span-meta')
+        );
+        det.append(sum);
+
+        const spansWrap = node('div', undefined, 'trace-spans');
+        for (const sp of tr.spans || []) {
+          const sline = node('div', undefined, 'span-line' + (sp.status === 'error' ? ' error' : ''));
+          const catText = DIAG_CAT_LABELS[sp.category] || sp.category;
+          const attrParts = [];
+          if (sp.attrs?.http_status) attrParts.push(`HTTP ${sp.attrs.http_status}`);
+          if (sp.attrs?.cache) attrParts.push(`缓存:${sp.attrs.cache}`);
+          if (sp.attrs?.bytes !== undefined) attrParts.push(`${sp.attrs.bytes}B`);
+          if (sp.attrs?.rx_bytes !== undefined) attrParts.push(`下行:${sp.attrs.rx_bytes}B`);
+          if (sp.errorMessage) attrParts.push(`错误:${sp.errorMessage}`);
+          const detailStr = [sp.reason, ...attrParts].filter(Boolean).join(' · ');
+          sline.append(
+            node('span', `#${sp.seq} [${catText}] ${sp.name}` + (detailStr ? ` — ${detailStr}` : '')),
+            node('span', `${sp.durationMs} ms`, 'span-meta')
+          );
+          spansWrap.append(sline);
+        }
+        det.append(spansWrap);
+        listBox.append(det);
+      }
+      return;
+    } catch (err) {
+      listBox.append(node('p', '读取本机诊断库失败：' + err.message, 'bucket-sub'));
+      return;
+    }
+  }
+
+  // Offline browser-only fallback view
+  const recent = [...clientTelemetry].reverse().slice(0, 30);
+  if (!recent.length) {
+    listBox.append(node('p', '暂无操作记录。', 'bucket-sub'));
+    return;
+  }
+  for (const item of recent) {
+    const sline = node('div', undefined, 'span-line' + (item.status === 'error' ? ' error' : ''));
+    const catText = DIAG_CAT_LABELS[item.category] || item.category;
+    sline.append(
+      node('span', `[${catText}] ${item.name}` + (item.reason ? ` — ${item.reason}` : '') + (item.errorMessage ? ` · 错误:${item.errorMessage}` : '')),
+      node('span', `${item.durationMs} ms`, 'span-meta')
+    );
+    listBox.append(sline);
+  }
+}
+
+el('diag-refresh-btn').onclick = refreshDiagnosticsPanel;
+el('diag-export-btn').onclick = async () => {
+  if (envBridge?.available) {
+    await envBridge.exportDiagnostics(clientTelemetry);
+    return;
+  }
+  await download(`pz-diagnostics-offline-${Date.now()}.json`, {
+    format: 'pz-diagnostics-offline-1',
+    exportedAt: new Date().toISOString(),
+    userAgent: navigator.userAgent,
+    activeProfile: activeProfileName,
+    clientTelemetry
+  });
+};
+
 refreshProfileSelect();
 rebuild();
 
 envBridge = connectEnvironment({
   getProfileName: () => activeProfileName,
+  onTelemetry(entry) {
+    pushClientTelemetry(entry);
+    if (el('rescue-dialog').open) refreshDiagnosticsPanel();
+  },
   library(s, preserve, useSaved) {
     const old = state;
     reset();
