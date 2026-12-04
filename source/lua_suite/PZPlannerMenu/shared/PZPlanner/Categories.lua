@@ -1,19 +1,19 @@
--- PZPlannerCore/Categories.lua
--- 9 Functional Mod Categories with distinct high-contrast RGB badge colors (Kahlua2 Lua 5.1 compatible).
+-- PZPlanner/Categories.lua
+-- 9 Functional Mod Categories with high-contrast RGB badge colors (Kahlua2 Lua 5.1 compatible).
 
 PZPlannerCategories = PZPlannerCategories or {}
 local C = PZPlannerCategories
 
 C.LIST = {
-    { id = "framework",   short = "框架", label = "前置框架与核心库", r = 0.36, g = 0.44, b = 0.95 },
-    { id = "map",         short = "地图", label = "地图区域与建筑",   r = 0.12, g = 0.72, b = 0.64 },
-    { id = "vehicle",     short = "载具", label = "载具车辆与改装",   r = 0.18, g = 0.65, b = 0.92 },
-    { id = "weapon",      short = "武器", label = "武器枪械与战斗",   r = 0.92, g = 0.28, b = 0.38 },
-    { id = "character",   short = "角色", label = "角色外观与动作",   r = 0.78, g = 0.34, b = 0.88 },
-    { id = "gameplay",    short = "玩法", label = "生存机制与物品",   r = 0.88, g = 0.60, b = 0.16 },
-    { id = "ui",          short = "界面", label = "界面交互与辅助",   r = 0.16, g = 0.75, b = 0.82 },
-    { id = "visual_audio",short = "视听", label = "画质材质与音效",   r = 0.58, g = 0.42, b = 0.94 },
-    { id = "patch_lang",  short = "补丁", label = "汉化翻译与兼容补丁", r = 0.22, g = 0.78, b = 0.44 },
+    { id = "framework",    short = "框架", label = "前置框架与核心库", r = 0.36, g = 0.48, b = 0.96 },
+    { id = "map",          short = "地图", label = "地图区域与建筑",   r = 0.14, g = 0.74, b = 0.64 },
+    { id = "vehicle",      short = "载具", label = "载具车辆与改装",   r = 0.20, g = 0.66, b = 0.94 },
+    { id = "weapon",       short = "武器", label = "武器枪械与战斗",   r = 0.92, g = 0.30, b = 0.40 },
+    { id = "character",    short = "外观", label = "角色服饰与动作",   r = 0.80, g = 0.38, b = 0.90 },
+    { id = "gameplay",     short = "玩法", label = "生存机制与物品",   r = 0.90, g = 0.62, b = 0.18 },
+    { id = "ui",           short = "界面", label = "界面交互与辅助",   r = 0.18, g = 0.76, b = 0.84 },
+    { id = "visual_audio", short = "视听", label = "画质材质与音效",   r = 0.60, g = 0.44, b = 0.94 },
+    { id = "patch_lang",   short = "补丁", label = "汉化翻译与兼容补丁", r = 0.24, g = 0.80, b = 0.46 },
 }
 
 C.BY_ID = {}

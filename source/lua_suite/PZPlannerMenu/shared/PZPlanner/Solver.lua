@@ -1,9 +1,10 @@
--- PZPlannerCore/Solver.lua
--- Pure Kahlua2 (Lua 5.1) DAG topological solver, implicit asymmetric relation inference,
--- Compatibility Bridge auto-snapping, and Bron-Kerbosch 3-Bucket Bulk Triage engine.
+-- PZPlanner/Solver.lua
+-- Self-contained Kahlua2 (Lua 5.1) catalog scanner (with poster/icon/bidirectional dependency graph),
+-- DAG topological solver, implicit asymmetric relation inference, Bridge Patch auto-snapping,
+-- and Bron-Kerbosch 3-Bucket Bulk Triage engine.
 
-local Telemetry = require "PZPlannerCore/Telemetry"
-local Categories = require "PZPlannerCore/Categories"
+local Telemetry = require "PZPlanner/Telemetry"
+local Categories = require "PZPlanner/Categories"
 
 PZPlannerSolver = PZPlannerSolver or {}
 local S = PZPlannerSolver
@@ -72,12 +73,19 @@ function S.isCoreLike(r, dependedCount)
     return hasWord(lbl, CORE_WORDS)
 end
 
--- Scan all installed mods from PZ engine APIs and classify into 9 functional categories
-function S.scanCatalog(activeModsKey)
-    return Telemetry.span("ui.scan", "scan_installed_mods", activeModsKey or "default", "读取游戏已安装模组目录与依赖声明", {}, function(sp)
+-- Scan all installed mods from PZ engine APIs, extracting posters, icons, descriptions & reverse deps
+function S.scanCatalog(activeModsOrKey)
+    local targetLabel = type(activeModsOrKey) == "string" and activeModsOrKey or "activeContext"
+    return Telemetry.span("ui.scan", "scan_installed_mods", targetLabel, "读取本地模组目录、海报图标与双向依赖图", {}, function(sp)
         local rows = {}
         local byId = {}
-        local activeObj = ActiveMods and ActiveMods.getById(activeModsKey or "default") or nil
+        local installedWorkshopIds = {}
+        local activeObj = nil
+        if type(activeModsOrKey) == "string" or activeModsOrKey == nil then
+            activeObj = ActiveMods and ActiveMods.getById(activeModsOrKey or "default") or nil
+        else
+            activeObj = activeModsOrKey
+        end
         local dirs = getModDirectoryTable and getModDirectoryTable() or {}
 
         for _, dir in ipairs(dirs) do
@@ -95,17 +103,46 @@ function S.scanCatalog(activeModsKey)
                     elseif info.isAvailable then
                         availSelf = info:isAvailable()
                     end
+
+                    local posterPath = ""
+                    if info.getPosterCount and info.getPoster then
+                        local okP, pCnt = pcall(function() return info:getPosterCount() end)
+                        if okP and pCnt and pCnt > 0 then
+                            local okPath, p0 = pcall(function() return info:getPoster(0) end)
+                            if okPath and p0 then posterPath = tostring(p0) end
+                        end
+                    end
+                    local iconPath = ""
+                    if info.getIcon then
+                        local okI, ic = pcall(function() return info:getIcon() end)
+                        if okI and ic then iconPath = tostring(ic) end
+                    end
+                    local descText = ""
+                    if info.getDescription then
+                        local okD, dc = pcall(function() return info:getDescription() end)
+                        if okD and dc then descText = tostring(dc) end
+                    end
+
+                    local wid = tostring(info:getWorkshopID() or "")
+                    if wid ~= "" and wid ~= "0" then
+                        installedWorkshopIds[wid] = true
+                    end
+
                     local row = {
                         id = id,
                         name = tostring(info:getName() or id),
-                        workshopId = tostring(info:getWorkshopID() or ""),
+                        workshopId = wid,
                         rawCategory = info.getCategory and tostring(info:getCategory() or "") or "",
                         modVersion = info.getModVersion and tostring(info:getModVersion() or "") or "",
                         dir = tostring(dir or ""),
+                        poster = posterPath,
+                        icon = iconPath,
+                        description = descText,
                         available = availSelf,
                         problem = availSelf and "" or "不兼容当前游戏版本",
                         on = activeObj and activeObj:isModActive(id) or false,
                         requires = reqs,
+                        neededBy = {},
                         clashes = clashes,
                         after = afterList,
                         before = beforeList,
@@ -117,18 +154,20 @@ function S.scanCatalog(activeModsKey)
             end
         end
 
-        -- Count reverse dependencies and assign 9 functional categories
-        local depCounts = {}
+        -- Build reverse dependency map (neededBy) and assign 9 functional categories
+        local neededByMap = {}
         for i = 1, #rows do
             local r = rows[i]
             for j = 1, #r.requires do
                 local dep = r.requires[j]
-                depCounts[dep] = (depCounts[dep] or 0) + 1
+                neededByMap[dep] = neededByMap[dep] or {}
+                table.insert(neededByMap[dep], r.id)
             end
         end
         for i = 1, #rows do
             local r = rows[i]
-            r.dependedCount = depCounts[r.id] or 0
+            r.neededBy = neededByMap[r.id] or {}
+            r.dependedCount = #r.neededBy
             r.category = Categories.classify(r, r.dependedCount)
         end
 
@@ -151,7 +190,7 @@ function S.scanCatalog(activeModsKey)
 
         sp.attrs.mod_count = #rows
         sp.attrs.active_count = #activeOrder
-        return rows, byId, activeOrder
+        return rows, byId, activeOrder, installedWorkshopIds
     end)
 end
 
@@ -186,7 +225,6 @@ function S.inferRelations(rows, byId)
                 end
             end
 
-            -- Prefix-matched localization / HD / addon submods where author forgot require/loadAfter
             if S.isPatchLike(r) then
                 for k = 1, #rows do
                     local base = rows[k]
@@ -198,7 +236,6 @@ function S.inferRelations(rows, byId)
                 end
             end
 
-            -- Same-Workshop-item Lite / Textures-Only sibling variant detection
             if r.workshopId ~= "" and r.workshopId ~= "0" and #r.requires == 0 then
                 for k = i + 1, #rows do
                     local b = rows[k]
@@ -244,6 +281,37 @@ local function canReach(startNode, targetNode, adj)
     return false
 end
 
+-- Check if a specific ordered list violates any hard prerequisite/loadAfter/loadBefore edges
+function S.findOrderViolations(byId, orderList)
+    local pos = {}
+    for i = 1, #orderList do
+        pos[orderList[i]] = i
+    end
+    local violations = {}
+    for i = 1, #orderList do
+        local id = orderList[i]
+        local r = byId[id]
+        if r then
+            for _, req in ipairs(r.requires) do
+                if pos[req] and pos[req] > i then
+                    table.insert(violations, { earlier = req, later = id, kind = "require" })
+                end
+            end
+            for _, aft in ipairs(r.after) do
+                if pos[aft] and pos[aft] > i then
+                    table.insert(violations, { earlier = aft, later = id, kind = "loadAfter" })
+                end
+            end
+            for _, bef in ipairs(r.before) do
+                if pos[bef] and pos[bef] < i then
+                    table.insert(violations, { earlier = id, later = bef, kind = "loadBefore" })
+                end
+            end
+        end
+    end
+    return violations
+end
+
 -- Deterministic DAG topological sort with smart tiering and cycle-free soft edge injection
 function S.arrange(rows, selectedSet, softEdges)
     local pending = {}
@@ -283,7 +351,6 @@ function S.arrange(rows, selectedSet, softEdges)
         end
     end
 
-    -- Verify hard DAG acyclicity before injecting soft edges
     local appliedSoft = 0
     if softEdges and #softEdges > 0 then
         local chkCount = {}
@@ -358,7 +425,6 @@ function S.arrange(rows, selectedSet, softEdges)
         return { order = order, appliedSoft = appliedSoft }
     end
 
-    -- Extract cycle trail
     local cycStart = nil
     for id, cnt in pairs(pendingCount) do
         if cnt > 0 then cycStart = id; break end
@@ -470,7 +536,6 @@ function S.triageBulkImport(rows, byId, baseList, incomingList, hints)
             return closureCache[rootId]
         end
 
-        -- Close protected base
         local baseSet = {}
         local baseArr = {}
         for i = 1, #(baseList or {}) do
@@ -486,24 +551,30 @@ function S.triageBulkImport(rows, byId, baseList, incomingList, hints)
             end
         end
 
-        local SUITE_IDS = { PZPlannerMenu = true, PZPlannerCore = true, PZWorkshopIndex = true }
         local red = {}
         local healthyIncoming = {}
         local seenIn = {}
         for i = 1, #(incomingList or {}) do
             local id = incomingList[i]
-            if id ~= "" and not SUITE_IDS[id] and not baseSet[id] and not seenIn[id] then
+            if id ~= "" and id ~= "PZPlannerMenu" and not baseSet[id] and not seenIn[id] then
                 seenIn[id] = true
                 local c = inspectClosure(id)
                 if not c.ok then
-                    table.insert(red, { id = id, name = byId[id] and byId[id].name or id, kind = c.kind, reason = c.reason, missingDeps = c.missingDeps })
+                    local rObj = byId[id]
+                    table.insert(red, {
+                        id = id,
+                        name = rObj and rObj.name or id,
+                        workshopId = rObj and rObj.workshopId or "",
+                        kind = c.kind,
+                        reason = c.reason,
+                        missingDeps = c.missingDeps
+                    })
                 else
                     table.insert(healthyIncoming, id)
                 end
             end
         end
 
-        -- Pre-index explicit order references so pairwise feasibility skips redundant DAG sorts
         local orderTouched = {}
         for i = 1, #rows do
             local r = rows[i]
@@ -530,25 +601,11 @@ function S.triageBulkImport(rows, byId, baseList, incomingList, hints)
             local cu, cv = inspectClosure(u), inspectClosure(v)
             if not cu.ok or not cv.ok then return true end
             for x, _ in pairs(cu.set) do
-                if cv.set[x] == nil then
-                    for y, _ in pairs(clashPeers[x] or {}) do
-                        if cv.set[y] and not (baseSet[x] and baseSet[y]) then return true end
-                    end
-                else
-                    for y, _ in pairs(clashPeers[x] or {}) do
-                        if cv.set[y] and not (baseSet[x] and baseSet[y]) then return true end
-                    end
+                for y, _ in pairs(clashPeers[x] or {}) do
+                    if cv.set[y] and not (baseSet[x] and baseSet[y]) then return true end
                 end
             end
             return false
-        end
-        local function pairCompatible(anchorSet, u, v)
-            if closuresClash(u, v) then return false end
-            if not hasOrderInteraction(u) and not hasOrderInteraction(v) then
-                return true
-            end
-            local m = unionClosures(anchorSet, { u, v })
-            return m ~= nil and isSetFeasible(m)
         end
 
         local function isSetFeasible(modSet)
@@ -571,6 +628,15 @@ function S.triageBulkImport(rows, byId, baseList, incomingList, hints)
                 for x, _ in pairs(c.set) do out[x] = true end
             end
             return out
+        end
+
+        local function pairCompatible(anchorSet, u, v)
+            if closuresClash(u, v) then return false end
+            if not hasOrderInteraction(u) and not hasOrderInteraction(v) then
+                return true
+            end
+            local m = unionClosures(anchorSet, { u, v })
+            return m ~= nil and isSetFeasible(m)
         end
 
         local function baseDependents(hitSet)
@@ -635,12 +701,11 @@ function S.triageBulkImport(rows, byId, baseList, incomingList, hints)
                     end
                     table.insert(baseReplaceGroups[key].items, id)
                 else
-                    table.insert(red, { id = id, name = byId[id].name, kind = "core_clash", reason = why or "与受保护核心底座冲突", missingDeps = {} })
+                    table.insert(red, { id = id, name = byId[id].name, workshopId = byId[id].workshopId, kind = "core_clash", reason = why or "与受保护核心底座冲突", missingDeps = {} })
                 end
             end
         end
 
-        -- Maximal Independent Sets (Bron-Kerbosch for <= 12, greedy for larger)
         local function cleanBonus(id)
             local lbl = string.lower((byId[id].id or "") .. " " .. (byId[id].name or ""))
             return hasWord(lbl, LITE_WORDS) and 0 or 1
@@ -780,9 +845,7 @@ function S.triageBulkImport(rows, byId, baseList, incomingList, hints)
             end
         end
 
-        -- Connected conflict components among baseCompatible
         local compAdj = {}
-        local compWhy = {}
         for i = 1, #baseCompatible do compAdj[baseCompatible[i]] = {} end
         for i = 1, #baseCompatible do
             for j = i + 1, #baseCompatible do
@@ -790,8 +853,6 @@ function S.triageBulkImport(rows, byId, baseList, incomingList, hints)
                 if not pairCompatible(baseSet, u, v) then
                     compAdj[u][v] = true
                     compAdj[v][u] = true
-                    local k = u < v and (u .. "|" .. v) or (v .. "|" .. u)
-                    compWhy[k] = clashWhy[k] or "存在互斥或顺序冲突"
                 end
             end
         end
@@ -867,7 +928,6 @@ function S.triageBulkImport(rows, byId, baseList, incomingList, hints)
                 local opt = card.options[card.selectedIdx] or card.options[1]
                 for _, eid in ipairs(opt.enableIds or {}) do tryAdd(eid) end
             end
-            -- Auto-snap Compatibility Bridge Patches
             local snappedBridges = {}
             for i = 1, #(hints.bridgePatches or {}) do
                 local bp = hints.bridgePatches[i]

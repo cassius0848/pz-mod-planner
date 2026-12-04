@@ -1,6 +1,6 @@
--- PZPlannerCore/Telemetry.lua
--- Millisecond-precision end-to-end trace & span logger for in-game Lua operations,
--- Steam UGC queries, dictionary shard loads, and config/preset file reads & writes.
+-- PZPlanner/Telemetry.lua
+-- Millisecond-precision end-to-end trace & span logger for in-game UI scans,
+-- DAG / 3-Bucket solving, live Steam UGC queries, and config/preset persistence.
 
 PZPlannerTelemetry = PZPlannerTelemetry or {}
 local T = PZPlannerTelemetry
@@ -172,7 +172,6 @@ function T.span(category, name, target, reason, attrs, fn)
     return results[2], results[3], results[4]
 end
 
--- Record async callbacks (such as Steam UGC querySteamWorkshopItemDetails)
 function T.recordAsyncEvent(category, name, target, durationMs, status, reason, attrs, errMsg)
     local tr = {
         traceId = newId("tr-async"),
@@ -236,7 +235,7 @@ end
 function T.exportReport()
     local ver = getCore and getCore():getVersion() or "unknown"
     local bundle = {
-        format = "pz-ingame-diagnostics-1",
+        format = "pz-ingame-diagnostics-2",
         exportedMs = nowMs(),
         gameVersion = tostring(ver),
         steamOverlay = isSteamOverlayEnabled and isSteamOverlayEnabled() or false,
