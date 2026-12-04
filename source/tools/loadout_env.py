@@ -12,6 +12,7 @@ import uuid
 from pathlib import Path
 from game_install import discover, identity
 from planner_snapshots import linked, read_file
+from telemetry_tracer import trace_span
 
 FORMAT='pz-env-lock-1'
 FATAL_PATTERNS=('Exception','Error found in','OutOfMemoryError','attempted index','tried to call nil','non-table','StackOverflow','failed to load file')
@@ -23,15 +24,17 @@ def canonical(data):
 def checksum(data):
     return hashlib.sha256(canonical(data)).hexdigest()
 def atomic(path,data):
-    path.parent.mkdir(parents=True,exist_ok=True)
-    with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
-        tmp=Path(f.name)
-        try:
-            f.write(canonical(data));f.flush();os.fsync(f.fileno())
-        except BaseException:
-            f.close();tmp.unlink(missing_ok=True);raise
-    try: os.replace(tmp,path)
-    finally: tmp.unlink(missing_ok=True)
+    payload=canonical(data)
+    with trace_span('db.write',f'atomic_write:{path.name}',target=str(path),reason='原子写入状态/锁记录并执行 fsync 刷盘',attrs={'bytes':len(payload)}):
+        path.parent.mkdir(parents=True,exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path.parent,delete=False) as f:
+            tmp=Path(f.name)
+            try:
+                f.write(payload);f.flush();os.fsync(f.fileno())
+            except BaseException:
+                f.close();tmp.unlink(missing_ok=True);raise
+        try: os.replace(tmp,path)
+        finally: tmp.unlink(missing_ok=True)
 def checked(value,pattern,message):
     if not isinstance(value,str) or not re.fullmatch(pattern,value):raise ValueError(message)
     return value
@@ -391,52 +394,61 @@ class Environments:
         self.store=Path(store);self.packages=self.store/'packages';self.install=install
         self.roots={};self.process=None;self.game=None;self.build=None;self.marker=None
     def scan(self,include_files=True):
-        self.game,libs=self.install();self.build,self.marker=identity(self.game)
-        companion=Path(__file__).resolve().parents[2]/'companion/mods'
-        if companion.is_dir() and self.build['version'].startswith('42.'):libs=[*libs,companion]
-        self.roots={};infos=[];paths=[]
-        synced=self.store/'steamcmd/steamapps/workshop/content/108600'
-        known_items={p.name for lib in libs if lib.name=='108600' for p in lib.iterdir()}
-        if synced.is_dir():libs=[*libs,synced]
-        known_sources={}
-        for i,lib in enumerate(libs):
-            workshop=lib.name=='108600'
-            items=sorted(lib.iterdir()) if workshop else [lib]
-            for item in items:
-                if not item.is_dir() or linked(item):continue
-                mods=item/'mods' if workshop else item
-                if not mods.is_dir() or linked(mods):continue
-                for root in sorted(mods.iterdir()):
-                    if not root.is_dir() or linked(root):continue
-                    key=f'lib{i}/'+(f'108600/{item.name}/' if workshop else '')+'mods/'+root.name
-                    variants=[root]+[d for d in root.iterdir() if d.is_dir() and not linked(d) and (d.name=='common' or re.fullmatch(r'\d+(?:\.\d+)*',d.name))]
-                    for d in variants:
-                        p=d/'mod.info'
-                        if p.is_file() and not linked(p):
-                            uri=key+'/'+p.relative_to(root).as_posix()
-                            infos.append({'path':uri,'text':p.read_text(encoding='utf-8-sig',errors='replace')})
-                            if lib==synced and item.name in known_items and any(k.endswith('/108600/'+item.name+'/mods/'+root.name+'/'+p.relative_to(root).as_posix()) for k in self.roots):
-                                infos.pop();continue
-                            self.roots[uri]=(root,item.name if workshop else '')
-                            if workshop:
-                                id=fields(p).get('id','').lstrip(chr(92))
-                                if id:known_sources.setdefault(id,set()).add(item.name)
-                    if not include_files:continue
-                    try:
-                        active_dirs=active_content_dirs(root,self.build['version'])
-                    except ValueError:continue
-                    for d in active_dirs:
-                        media=d/'media'
-                        if not media.is_dir() or linked(media):continue
-                        for folder,dirs,names in os.walk(media):
-                            parent=Path(folder);dirs[:]=[n for n in dirs if not linked(parent/n)]
-                            paths.extend(key+'/'+(parent/n).relative_to(root).as_posix() for n in names)
-        index=self.store/'sources.json'
-        previous=json.loads(index.read_bytes()) if index.is_file() else {}
-        previous.update({id:sorted(items) for id,items in known_sources.items()})
-        atomic(index,previous)
-        default=Path.home()/'Zomboid/mods/default.txt'
-        return {'infos':infos,'paths':paths,'profile':default.read_text(encoding='utf-8-sig',errors='replace') if default.is_file() else 'mods {}','build':self.build}
+        with trace_span('fs.scan','environment.scan',target=str(self.store),reason='扫描本机游戏构建版本、创意工坊模组与 media 资源树',attrs={'include_files':include_files}) as sp:
+            with trace_span('fs.game_identity','discover_and_verify_game_jar',reason='定位 Steam 游戏目录并解析 projectzomboid.jar 版本字节码') as gsp:
+                self.game,libs=self.install();self.build,self.marker=identity(self.game)
+                gsp.update_attrs({'game_dir':str(self.game),'version':self.build['version'],'build':self.build['build'],'lib_roots':len(libs)})
+            companion=Path(__file__).resolve().parents[2]/'companion/mods'
+            if companion.is_dir() and self.build['version'].startswith('42.'):libs=[*libs,companion]
+            self.roots={};infos=[];paths=[]
+            synced=self.store/'steamcmd/steamapps/workshop/content/108600'
+            known_items={p.name for lib in libs if lib.name=='108600' for p in lib.iterdir()}
+            if synced.is_dir():libs=[*libs,synced]
+            known_sources={}
+            with trace_span('fs.walk_mods','walk_workshop_catalog',reason='遍历工坊子目录读取 mod.info 与资源路径列表') as wsp:
+                for i,lib in enumerate(libs):
+                    workshop=lib.name=='108600'
+                    items=sorted(lib.iterdir()) if workshop else [lib]
+                    for item in items:
+                        if not item.is_dir() or linked(item):continue
+                        mods=item/'mods' if workshop else item
+                        if not mods.is_dir() or linked(mods):continue
+                        for root in sorted(mods.iterdir()):
+                            if not root.is_dir() or linked(root):continue
+                            key=f'lib{i}/'+(f'108600/{item.name}/' if workshop else '')+'mods/'+root.name
+                            variants=[root]+[d for d in root.iterdir() if d.is_dir() and not linked(d) and (d.name=='common' or re.fullmatch(r'\d+(?:\.\d+)*',d.name))]
+                            for d in variants:
+                                p=d/'mod.info'
+                                if p.is_file() and not linked(p):
+                                    uri=key+'/'+p.relative_to(root).as_posix()
+                                    infos.append({'path':uri,'text':p.read_text(encoding='utf-8-sig',errors='replace')})
+                                    if lib==synced and item.name in known_items and any(k.endswith('/108600/'+item.name+'/mods/'+root.name+'/'+p.relative_to(root).as_posix()) for k in self.roots):
+                                        infos.pop();continue
+                                    self.roots[uri]=(root,item.name if workshop else '')
+                                    if workshop:
+                                        id=fields(p).get('id','').lstrip(chr(92))
+                                        if id:known_sources.setdefault(id,set()).add(item.name)
+                            if not include_files:continue
+                            try:
+                                active_dirs=active_content_dirs(root,self.build['version'])
+                            except ValueError:continue
+                            for d in active_dirs:
+                                media=d/'media'
+                                if not media.is_dir() or linked(media):continue
+                                for folder,dirs,names in os.walk(media):
+                                    parent=Path(folder);dirs[:]=[n for n in dirs if not linked(parent/n)]
+                                    paths.extend(key+'/'+(parent/n).relative_to(root).as_posix() for n in names)
+                wsp.update_attrs({'modinfo_files':len(infos),'media_paths':len(paths),'workshop_mod_ids':len(known_sources)})
+            index=self.store/'sources.json'
+            with trace_span('db.read','read_json:sources.json',target=str(index),reason='读取已知 ModID->Workshop 映射库') as rsp:
+                raw_idx=index.read_bytes() if index.is_file() else b''
+                rsp.set_attr('bytes',len(raw_idx))
+                previous=json.loads(raw_idx) if raw_idx else {}
+            previous.update({id:sorted(items) for id,items in known_sources.items()})
+            atomic(index,previous)
+            default=Path.home()/'Zomboid/mods/default.txt'
+            sp.update_attrs({'modinfo_count':len(infos),'media_path_count':len(paths),'version':self.build['version']})
+            return {'infos':infos,'paths':paths,'profile':default.read_text(encoding='utf-8-sig',errors='replace') if default.is_file() else 'mods {}','build':self.build}
     def changes_since_good(self,name):
         state=self.state(name)
         if not state['good'] or state['active']!=state['good']:
@@ -465,26 +477,35 @@ class Environments:
         p=self.profile(name)/'state.json'
         base={'name':name,'active':None,'good':None,'lastRun':None,'goodRun':None,'history':[],'commits':[]}
         if not p.is_file():return base
-        loaded=json.loads(p.read_bytes())
+        with trace_span('db.read','read_json:state.json',target=str(p),reason=f'读取流派「{name}」状态记录') as sp:
+            raw=p.read_bytes()
+            sp.set_attr('bytes',len(raw))
+            loaded=json.loads(raw)
         for k,v in base.items():loaded.setdefault(k,v)
         return loaded
     def lock(self,key):
         path=self.store/'locks'/(digest(key)+'.json')
-        obj=json.loads(path.read_bytes())
-        if checksum(obj)!=key:raise ValueError('锁文件完整性检查失败')
-        return obj
+        with trace_span('db.read',f'read_lock:{key[:12]}',target=str(path),reason='读取不可变环境锁并校验 SHA-256 完整性') as sp:
+            raw=path.read_bytes()
+            sp.set_attr('bytes',len(raw))
+            obj=json.loads(raw)
+            if checksum(obj)!=key:raise ValueError('锁文件完整性检查失败')
+            sp.set_attr('mod_count',len(obj.get('order',[])))
+            return obj
     def package(self,root,expected=None):
-        self.packages.mkdir(parents=True,exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=self.packages) as tmp:
-            stage=Path(tmp)/'files';stage.mkdir()
-            # Store canonical package copies independent of Workshop in-place mutations
-            h=tree(root,stage,hardlink=False)
-            if expected and expected!=h:raise ValueError(f'{root.name} 的安装内容与锁定版本不同，需要原始版本')
-            target=self.packages/h
-            if target.exists():
-                if tree(target)!=h:raise ValueError('本地包缓存受损：'+root.name)
-            else: stage.rename(target)
-        return h
+        with trace_span('fs.package',f'package:{root.name}',target=str(root),reason='计算模组目录树哈希并存入内容寻址包缓存') as sp:
+            self.packages.mkdir(parents=True,exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=self.packages) as tmp:
+                stage=Path(tmp)/'files';stage.mkdir()
+                h=tree(root,stage,hardlink=False)
+                if expected and expected!=h:raise ValueError(f'{root.name} 的安装内容与锁定版本不同，需要原始版本')
+                target=self.packages/h
+                hit=target.exists()
+                if hit:
+                    if tree(target)!=h:raise ValueError('本地包缓存受损：'+root.name)
+                else: stage.rename(target)
+                sp.update_attrs({'sha256':h[:16],'cache_hit':hit})
+            return h
     def refresh_game(self):
         if not self.game:self.scan()
         self.build,self.marker=identity(self.game)
@@ -626,17 +647,18 @@ class Environments:
         # Zero-copy hardlink mirror (falling back to copy across volumes): original Steam installation stays 100% untouched.
         dest=self.store/'runtimes'/checksum(self.build)
         if dest.is_dir():return dest
-        dest.parent.mkdir(parents=True,exist_ok=True)
-        with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
-            image=Path(tmp)/'game'
-            copy_or_hardlink_tree(self.game,image,reject_links=True)
-            if read_file(image/'projectzomboid.jar')!=self.build['gameJar']:raise ValueError('建立隔离镜像期间游戏版本发生变化')
-            image.rename(dest)
-        return dest
+        same_drive=Path(self.game).drive.lower()==dest.drive.lower()
+        with trace_span('fs.runtime','build_isolated_runtime',target=str(dest),reason='同盘硬链接构建独立只读运行镜像' if same_drive else '跨盘复制构建独立只读运行镜像',attrs={'same_drive':same_drive}):
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+                image=Path(tmp)/'game'
+                copy_or_hardlink_tree(self.game,image,reject_links=True)
+                if read_file(image/'projectzomboid.jar')!=self.build['gameJar']:raise ValueError('建立隔离镜像期间游戏版本发生变化')
+                image.rename(dest)
+            return dest
     def mount(self,package,destination):
         # A junction may be writable. Only mount a replaceable materialization, never
         # the canonical package, Workshop directory, or original game installation.
-        # Dirty mod.info syntax (e.g. 'require=A,require=B') is auto-sanitized inside mount-cache!
         source=self.packages/digest(package)
         mounts=self.store/'mount-cache';mounts.mkdir(parents=True,exist_ok=True)
         view=mounts/package
@@ -646,13 +668,15 @@ class Environments:
         if view.is_dir() and tree(view)!=expected_view:
             view.rename(mounts/(package+'.modified-'+uuid.uuid4().hex))
         if not view.exists():
-            with tempfile.TemporaryDirectory(dir=mounts) as tmp:
-                fresh=Path(tmp)/'view';fresh.mkdir()
-                if tree(source,fresh,hardlink=False)!=package:raise ValueError('建立挂载副本时文件发生变化')
-                sanitize_mounted_modinfos(fresh)
-                clean_hash=tree(fresh)
-                stamp_file.write_text(clean_hash,encoding='ascii')
-                fresh.rename(view)
+            with trace_span('fs.mount_prep',f'materialize_mount:{package[:12]}',target=str(destination),reason='初始化独立挂载视图并自动修复脏 mod.info 语法') as msp:
+                with tempfile.TemporaryDirectory(dir=mounts) as tmp:
+                    fresh=Path(tmp)/'view';fresh.mkdir()
+                    if tree(source,fresh,hardlink=False)!=package:raise ValueError('建立挂载副本时文件发生变化')
+                    repaired=sanitize_mounted_modinfos(fresh)
+                    clean_hash=tree(fresh)
+                    stamp_file.write_text(clean_hash,encoding='ascii')
+                    fresh.rename(view)
+                msp.update_attrs({'rebuilt':True,'repaired_modinfos':repaired})
         if os.name=='nt':
             import _winapi
             _winapi.CreateJunction(str(view.resolve()),str(destination.resolve()))
@@ -711,13 +735,16 @@ class Environments:
                         if child.name in ('mods','Workshop','Logs','console.txt','logs.zip') or linked(child):continue
                         if child.is_dir():shutil.copytree(child,data/child.name,ignore=skip_links)
                         elif child.is_file():shutil.copy2(child,data/child.name)
-            for i,id in enumerate(lock['order']):
-                self.mount(lock['packages'][id]['sha256'],mods/f'pkg-{i:04d}')
+            with trace_span('fs.mount_batch','mount_session_packages',target=str(mods),reason='通过 NTFS Junction 批量挂载当前会话模组槽位',attrs={'slot_count':len(lock['order'])}):
+                for i,id in enumerate(lock['order']):
+                    self.mount(lock['packages'][id]['sha256'],mods/f'pkg-{i:04d}')
             (mods/f'reset-mods-{marker}.txt').write_text('isolated profile',encoding='utf-8')
             (mods/'default.txt').write_text(config_text(lock['order'],lock['maps'],lock['game']['version']),encoding='utf-8')
             argv=[str(runtime/'ProjectZomboid64.exe'),'-nosteam','-modfolders','mods','-cachedir='+str(data)]
-            with (run/'launcher.log').open('wb') as log:
-                child=subprocess.Popen(argv,cwd=runtime,stdout=log,stderr=subprocess.STDOUT)
+            with trace_span('proc.launch','spawn_projectzomboid64',target=str(runtime/'ProjectZomboid64.exe'),reason='启动独立 -cachedir 隔离游戏进程',attrs={'mod_count':len(lock['order']),'trial':bool(subset is not None)}) as lsp:
+                with (run/'launcher.log').open('wb') as log:
+                    child=subprocess.Popen(argv,cwd=runtime,stdout=log,stderr=subprocess.STDOUT)
+                lsp.set_attr('pid',child.pid)
             self.process=(name,runid,child,subset is not None)
             atomic(run/'session.json',{'lock':s['active'],'pid':child.pid,'trial':subset is not None,'order':lock['order'],'startedAt':now_iso()})
             s['lastRun']=runid;atomic(profile/'state.json',s)
@@ -801,7 +828,8 @@ class Environments:
     def uninstall_mods(self,mod_ids,clean_residuals=True,unsubscribe=True,zomboid_home=None):
         """Cleanly uninstall selected mods and optionally purge caches, config refs, and Lua residuals."""
         self.idle()
-        target_set={modid(m) for m in mod_ids if m and m!='PZPlannerMenu'}
+        protected_suite={'PZPlannerMenu','PZPlannerCore','PZWorkshopIndex'}
+        target_set={modid(m) for m in mod_ids if m and m not in protected_suite}
         if not target_set:
             raise ValueError('请至少选择一个可卸载的第三方模组')
         if not self.roots or not self.game:

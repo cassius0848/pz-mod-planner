@@ -7,6 +7,7 @@ from unittest.mock import patch
 from loadout_env import Environments, FORMAT, parse_crash_clues, preflight_report, tree
 from environment_server import diagnosis
 from dependency_sources import find_candidates, resolve_missing_batch, search_workshop
+from telemetry_tracer import configure_telemetry_dir, get_telemetry_store, trace_span
 
 
 class Child:
@@ -28,7 +29,10 @@ class EnvironmentTests(unittest.TestCase):
         local_tmp.mkdir(parents=True,exist_ok=True)
         self.tmp=tempfile.TemporaryDirectory(dir=local_tmp)
         self.addCleanup(self.tmp.cleanup)
-        self.root=Path(self.tmp.name);self.game=self.root/'game';self.game.mkdir()
+        self.root=Path(self.tmp.name)
+        configure_telemetry_dir(self.root/'diag')
+        self.addCleanup(lambda:get_telemetry_store().close())
+        self.game=self.root/'game';self.game.mkdir()
         (self.game/'projectzomboid.jar').write_bytes(b'game')
         self.build={'version':'42.22','build':'test','gameJar':hashlib.sha256(b'game').hexdigest()}
         self.patch=patch('loadout_env.identity',return_value=(self.build,'42_00'));self.patch.start();self.addCleanup(self.patch.stop)
@@ -272,5 +276,59 @@ class EnvironmentTests(unittest.TestCase):
         self.assertIn('Muldraugh, KY',cleaned_default)
         # Saves MUST remain 100% untouched!
         self.assertEqual((zhome/'Saves/Survivor/MySave/map_ver.bin').read_bytes(),b'precious-save')
+
+    def test_end_to_end_request_http_and_db_telemetry_waterfall(self):
+        import io
+        from urllib.error import HTTPError
+        import dependency_sources
+
+        # Reset details cache for deterministic HTTP span capture
+        with dependency_sources._CACHE_LOCK:
+            dependency_sources._DETAILS_CACHE.clear()
+        dependency_sources._RATE_LIMITED_UNTIL = 0.0
+
+        def fake_429(req, timeout=8):
+            raise HTTPError(req.full_url, 429, 'Too Many Requests', {}, io.BytesIO(b'rate limited'))
+
+        with patch('dependency_sources.urlopen', side_effect=fake_429):
+            with trace_span(
+                'api.request',
+                'POST /environment [resolve_missing]',
+                target='/environment',
+                trace_id='tr-test-waterfall-001',
+                reason='测试全链路 API + 索引 + HTTP 429 降级 + 数据库落盘追踪'
+            ):
+                # 1. Perform DB/lock commit & read inside the same trace
+                st = self.env.commit('诊断流派', self.draft)
+                _ = self.env.lock(st['active'])
+                # 2. Perform Workshop batch resolution that triggers outbound HTTP 429 & degrades to 67k seed!
+                resolved = resolve_missing_batch([{'id': 'tsarslib', 'parents': []}])
+                self.assertTrue(len(resolved[0]['candidates']) >= 1)
+
+        diag = get_telemetry_store().query_diagnostics(limit_traces=10)
+        self.assertGreaterEqual(diag['dbQueryMs'], 0.0)
+        tr = next(t for t in diag['traces'] if t['traceId'] == 'tr-test-waterfall-001')
+        # Outer request succeeded via offline seed fallback, but inner HTTP 429 flagged trace as 'warn'!
+        self.assertEqual(tr['status'], 'warn')
+        self.assertGreaterEqual(tr['httpCount'], 1)
+        self.assertGreaterEqual(tr['dbCount'], 2)
+        self.assertTrue(tr['slowestSpan'])
+
+        categories = {s['category'] for s in tr['spans']}
+        self.assertIn('api.request', categories)
+        self.assertIn('fs.package', categories)
+        self.assertIn('db.write', categories)
+        self.assertIn('db.read', categories)
+        self.assertIn('index.query', categories)
+        self.assertIn('http.outbound', categories)
+
+        # Verify HTTP 429 error span recorded exact status code, reason & 120s circuit breaker attribute
+        http_err = next(e for e in diag['recentErrors'] if e['traceId'] == 'tr-test-waterfall-001' and e['category'] == 'http.outbound')
+        self.assertEqual(http_err['errorType'], 'HTTPError')
+        self.assertEqual(http_err['attrs'].get('http_status'), 429)
+        self.assertEqual(http_err['attrs'].get('circuit_breaker_tripped_s'), 120)
+        self.assertTrue((self.root / 'diag' / 'telemetry.sqlite3').is_file())
+        self.assertTrue((self.root / 'diag' / 'traces.jsonl').is_file())
+        dependency_sources._RATE_LIMITED_UNTIL = 0.0
 
 if __name__=='__main__':unittest.main()

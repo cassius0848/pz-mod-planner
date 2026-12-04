@@ -13,9 +13,17 @@ import time
 import urllib.request
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from loadout_env import Environments, atomic, checksum, force_rmtree, preflight_report
+from telemetry_tracer import (
+    collect_environment_snapshot,
+    configure_telemetry_dir,
+    current_trace_id,
+    get_telemetry_store,
+    trace_span,
+)
 
 ROOT=Path(__file__).resolve().parents[2]
 STORE=ROOT/'environments'
+configure_telemetry_dir(STORE/'diagnostics')
 LOCAL_TMP=ROOT/'cache'/'tmp'
 LOCAL_TMP.mkdir(parents=True,exist_ok=True)
 os.environ['TEMP']=os.environ['TMP']=str(LOCAL_TMP)
@@ -392,6 +400,31 @@ def perform(action,p):
         index=STORE/'sources.json'
         known_map=json.loads(index.read_bytes()) if index.is_file() else {}
         return {'items':resolve_missing_batch(p.get('mods',[])[:20],local_known_map=known_map)}
+    if action=='diagnostics_query':
+        report=get_telemetry_store().query_diagnostics(
+            limit_traces=p.get('limit',40),
+            status_filter=p.get('status'),
+            category_filter=p.get('category')
+        )
+        report['environment']=collect_environment_snapshot(ROOT,STORE,env.build)
+        return report
+    if action=='diagnostics_export':
+        report=get_telemetry_store().query_diagnostics(limit_traces=120)
+        bundle={
+            'format':'pz-diagnostics-bundle-1',
+            'exportedAt':time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),
+            'activeProfile':name,
+            'environment':collect_environment_snapshot(ROOT,STORE,env.build),
+            'serverDiagnostics':report,
+            'clientTelemetry':p.get('clientTelemetry',[])[:200]
+        }
+        exports_dir=ROOT/'exports'
+        exports_dir.mkdir(parents=True,exist_ok=True)
+        stamp=time.strftime('%Y%m%d-%H%M%S')
+        out_path=exports_dir/f'pz-diagnostics-{stamp}.json'
+        atomic(out_path,bundle)
+        bundle['savedPath']=str(out_path)
+        return bundle
     if action=='workshop_search':
         from dependency_sources import search_workshop
         return {'results':search_workshop(str(p.get('query',''))[:120])}
@@ -439,27 +472,57 @@ def perform(action,p):
 
 class Handler(BaseHTTPRequestHandler):
     def log_message(self,*args):pass
-    def reply(self,code,body,mime):
+    def reply(self,code,body,mime,extra_headers=None):
         self.send_response(code);self.send_header('Content-Type',mime)
         self.send_header('Cache-Control','no-store');self.send_header('X-Content-Type-Options','nosniff')
-        self.send_header('Referrer-Policy','no-referrer');self.send_header('Content-Length',str(len(body)));self.end_headers()
+        self.send_header('Referrer-Policy','no-referrer')
+        for hk,hv in (extra_headers or {}).items():
+            self.send_header(hk,str(hv))
+        self.send_header('Content-Length',str(len(body)));self.end_headers()
         try:self.wfile.write(body)
         except (BrokenPipeError,ConnectionResetError):pass
     def do_GET(self):
         if self.headers.get('Host')!=self.server.host or self.path!='/':
             self.reply(404,b'','text/plain');return
-        self.reply(200,(ROOT/'portable/planner.html').read_bytes(),'text/html; charset=utf-8')
+        with trace_span('api.http','GET /',target='/',reason='加载前端管理页面 HTML') as sp:
+            html_bytes=(ROOT/'portable/planner.html').read_bytes()
+            sp.update_attrs({'http_status':200,'resp_bytes':len(html_bytes)})
+            self.reply(200,html_bytes,'text/html; charset=utf-8',{'X-Trace-Id':current_trace_id()})
     def do_POST(self):
         if self.path!='/environment' or self.headers.get('Host')!=self.server.host or self.headers.get('Origin')!='http://'+self.server.host or not secrets.compare_digest(self.headers.get('X-Planner-Token',''),token):
             self.reply(403,b'{}','application/json');return
+        client_tid=self.headers.get('X-Trace-Id','').strip()
+        req_t0=time.perf_counter_ns()
         try:
             length=int(self.headers.get('Content-Length','0'))
             if not 0<length<=12*1024*1024:raise ValueError('请求大小无效')
             body=json.loads(self.rfile.read(length))
-            with gate:result=perform(body['action'],body)
-            self.reply(200,json.dumps(result,ensure_ascii=False).encode(),'application/json')
+            act_name=str(body.get('action','unknown'))[:64]
+            prof_name=str(body.get('name','默认玩法'))[:64]
+            if act_name=='diagnostics_query':
+                with gate:result=perform(act_name,body)
+                payload=json.dumps(result,ensure_ascii=False).encode()
+                srv_ms=round((time.perf_counter_ns()-req_t0)/1_000_000,2)
+                self.reply(200,payload,'application/json',{'X-Server-Duration-Ms':srv_ms})
+                return
+            with trace_span(
+                'api.request',
+                f'POST /environment [{act_name}]',
+                target='/environment',
+                trace_id=client_tid or None,
+                reason=f'执行前端请求动作 {act_name}',
+                attrs={'action':act_name,'profile':prof_name,'req_bytes':length}
+            ) as sp:
+                tid=current_trace_id()
+                with gate:result=perform(act_name,body)
+                payload=json.dumps(result,ensure_ascii=False).encode()
+                srv_ms=round((time.perf_counter_ns()-req_t0)/1_000_000,2)
+                sp.update_attrs({'http_status':200,'resp_bytes':len(payload)})
+                self.reply(200,payload,'application/json',{'X-Trace-Id':tid,'X-Server-Duration-Ms':srv_ms})
         except Exception as e:
-            self.reply(400,json.dumps({'error':str(e)},ensure_ascii=False).encode(),'application/json')
+            srv_ms=round((time.perf_counter_ns()-req_t0)/1_000_000,2)
+            err_payload=json.dumps({'error':str(e),'errorType':type(e).__name__,'traceId':client_tid},ensure_ascii=False).encode()
+            self.reply(400,err_payload,'application/json',{'X-Trace-Id':client_tid,'X-Server-Duration-Ms':srv_ms})
 
 def open_app(url):
     for path in [Path(os.environ.get('ProgramFiles(x86)',''))/'Microsoft/Edge/Application/msedge.exe',Path(os.environ.get('ProgramFiles',''))/'Google/Chrome/Application/chrome.exe']:
@@ -468,7 +531,7 @@ def open_app(url):
     os.startfile(url)
 
 def code_stamp():
-    watched=[Path(__file__).resolve(),Path(__file__).resolve().parent/'loadout_env.py',Path(__file__).resolve().parent/'dependency_sources.py',Path(__file__).resolve().parent/'workshop_sync.py']
+    watched=[Path(__file__).resolve(),Path(__file__).resolve().parent/'loadout_env.py',Path(__file__).resolve().parent/'dependency_sources.py',Path(__file__).resolve().parent/'workshop_sync.py',Path(__file__).resolve().parent/'telemetry_tracer.py']
     return checksum([p.stat().st_mtime_ns for p in watched if p.is_file()])[:16]
 
 def main():
