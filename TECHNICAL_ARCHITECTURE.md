@@ -53,6 +53,13 @@
   - **文件系统与子进程**（`fs.scan` / `fs.package` / `fs.mount_prep` / `proc.steamcmd` / `proc.launch`）：记录全盘模组遍历耗时、SHA-256 封包命中、脏语法自愈数量及 SteamCMD 每项下载耗时与失败日志尾部。
 - **双写存储与一键诊断包导出**：数据双写至 `environments/diagnostics/telemetry.sqlite3`（支持按慢查询、错误类型、分类聚合检索，自动淘汰超限旧记录）与滚动 `traces.jsonl`（5MB 自动轮转）；可在「排错与历史」弹窗内查看瀑布流并一键导出 `pz-diagnostics-*.json` 完整诊断包供排障修复。
 
+### 8. 创意工坊零前置单包游戏内置版（`source/lua_suite/PZPlannerMenu/`, `build_workshop_suite.py`）
+- **零前置单包自包含架构（369 KB）**：全部拓扑求解器、9 大分类器、底座锁护三格分拣、Steam 实时前置反查与原生 `ISUI` 三栏界面打包为单一模组 `PZPlannerMenu`（同时兼容 Build 42 `42/`+`common/` 与 Build 41 根目录结构），玩家在创意工坊仅需订阅 1 个条目即可使用。
+- **全场景无缝接管 `ModSelector`**：自动接管主菜单「模组」、新建游戏选模组、载入旧存档独立改 `WriteModsDotTxt` 以及服务器模组设置四大入口，并在主菜单提供 `◆ 大强模组管理` 直达按钮。
+- **三栏海报检视、拖拽调序与可复用模组分组包**：左栏缓存渲染 `poster.png` 缩略图与 `★` 收藏夹；中栏支持鼠标按住实时拖拽调序并自动检测硬依赖违例；顶栏支持将常用子集保存为可一键叠加开启/关闭的「模组分组包（Mod Groups）」；右栏展示大图与双向依赖（`Requires` / `Required by`）。
+- **Steam UGC 实时双跳前置反查与实时搜索（淘汰静态大字典）**：利用 `querySteamWorkshopItemDetails` 实时拉取本地模组在 Steam 绑定的 `getChildren()` 必需前置 ID 及实时订阅/下载状态（`NotSubscribed` / `Downloading`），配合 `activateSteamOverlayToWebPage` 游戏内实时工坊关键词搜索与 `Events.OnModsModified` 下载完成自动热刷新。
+- **Kahlua2 `LexState` 字节截断免疫编译器**：针对僵毁 `IndieFileLoader("UTF-8")` + `LexState(byte[])` 强转低 8 位导致汉字截断/语法崩溃的引擎缺陷，`build_workshop_suite.py` 自动将源码编译为纯 ASCII `\ddd` UTF-8 字节转义，确保全平台零乱码通过 `LuaCompiler` 校验。
+
 ---
 
 ## 二、 界面复杂度病灶审计与第一性原理删减清单
