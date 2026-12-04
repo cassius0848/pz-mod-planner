@@ -1,4 +1,0 @@
-name=PZ Mod Planner - Core Solver & Telemetry Lib
-id=PZPlannerCore
-description=大强模组管理器前置核心库：提供 9 大模组职能自动归类、DAG 拓扑防冲突排序、底座锁护红黄绿三格批量试拼算法，以及毫秒级全链路耗时诊断记录。
-poster=poster.png
