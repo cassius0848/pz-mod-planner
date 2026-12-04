@@ -44,6 +44,15 @@
 ### 6. 干净卸载与残留清理（`loadout_env.py: uninstall_mods`）
 - 支持单选、Shift 连选、鼠标按住滑动批选；多子模组合集包智能识别保护未勾选项；支持同步取消 Steam 订阅及清理包缓存、`default.txt` 幽灵引用与 `Zomboid/Lua` 同名配置残留（严格保护 `Saves/` 存档）。
 
+### 7. 全链路可观测性与 SQLite 瀑布流诊断引擎（`source/tools/telemetry_tracer.py`）
+- **端到端 `TraceID` 贯通**：前端每次请求自动生成唯一 `X-Trace-Id`，后端通过 `contextvars` 自动串联同一请求下的全部子阶段（`Span`），精确记录微秒级起止时间、父子调用树、状态与耗时原因。
+- **全维度埋点覆盖**：
+  - **API 网关与前后端通信**（`api.request` / `http.ipc`）：记录请求体大小、响应体大小、服务端纯处理耗时与前后端通信开销；
+  - **外部网络 HTTP 请求**（`http.outbound` / `api.steam_batch`）：记录目标域名与接口、超时配置、上/下行字节数、HTTP 状态码（含 `429` 触发 120s 熔断记录）、本地缓存命中/未命中（`HIT`/`MISS`）及异常栈；
+  - **数据库、离线索引与状态锁读写**（`db.read` / `db.write` / `index.load` / `index.query`）：记录 SQLite WAL 写入耗时、6.7 万条离线索引冷启动解压耗时、查询命中率、以及所有 JSON 状态/锁文件原子刷盘（`fsync`）字节与耗时；
+  - **文件系统与子进程**（`fs.scan` / `fs.package` / `fs.mount_prep` / `proc.steamcmd` / `proc.launch`）：记录全盘模组遍历耗时、SHA-256 封包命中、脏语法自愈数量及 SteamCMD 每项下载耗时与失败日志尾部。
+- **双写存储与一键诊断包导出**：数据双写至 `environments/diagnostics/telemetry.sqlite3`（支持按慢查询、错误类型、分类聚合检索，自动淘汰超限旧记录）与滚动 `traces.jsonl`（5MB 自动轮转）；可在「排错与历史」弹窗内查看瀑布流并一键导出 `pz-diagnostics-*.json` 完整诊断包供排障修复。
+
 ---
 
 ## 二、 界面复杂度病灶审计与第一性原理删减清单

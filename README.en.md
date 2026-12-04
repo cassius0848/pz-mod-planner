@@ -26,6 +26,8 @@
 | **Isolated Playstyle Profiles** | **Top-left Profile Switcher / `＋`** | Separate mod loadouts and isolated `-cachedir` save directories per profile |
 | **Share / Import Modpacks** | **`导入` (Import) / `导出` (Export)** | Auto-detects deterministic `.lock.json` files and `default.txt` lists; syncs missing Workshop packages automatically |
 | **Clean Uninstall** | **Select Mods → `卸载删除` (Uninstall)** | Safely removes mod folders (preserving unselected sub-mods in bundles), unsubscribes on Steam, and purges config residuals while keeping `Saves/` untouched |
+| **In-Game Main Menu Suite** | **Main Menu `◆ 大强模组管理`** | 3-package Steam Workshop suite (`PZPlannerCore` + `PZWorkshopIndex` + `PZPlannerMain`) with native ISUI brick toggles, 3-bucket bulk triage & Steam Overlay subscription |
+| **End-to-End Diagnostics** | **`排错与历史` → `链路诊断`** | Millisecond-precision request, outbound Steam HTTP, 67k index, and SQLite/fsync storage waterfall tracing with 1-click diagnostic bundle export |
 
 ---
 
@@ -36,5 +38,6 @@
 ```powershell
 node source/app/scripts/build-planner.mjs portable
 node source/app/scripts/test-planner.mjs
+python -B source/tools/build_workshop_suite.py
 python -B -m unittest discover -s source/tools -p "test_*.py" -v
 ```

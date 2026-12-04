@@ -23,6 +23,8 @@
 | **多套玩法存档隔离** | 左上角 **`流派切换` / `＋ 新流派`** | 不同流派各自拥有独立模组列表与独立 `-cachedir` 存档，互不串档 |
 | **分享或导入整合包** | 顶部 **`导入` / `导出`** | 单入口自动识别 `.lock.json` 锁文件与 `default.txt` 清单，一键复现顺序并同步缺失工坊包 |
 | **彻底卸载与清残留** | 勾选模组 → **`卸载删除`** | 安全删除目录（多子模组合集包智能保护未勾选项）、同步取消 Steam 订阅、清理配置残留（绝不触碰 `Saves` 存档） |
+| **游戏首页内置管理** | 游戏主菜单 **`◆ 大强模组管理`** | 创意工坊三件套直装（零外部命令行），内置积木开关、三格批量试拼、Steam 覆盖层一键订前置与快照回退 |
+| **全链路耗时与排障** | **`排错与历史` → `链路诊断`** | 完整记录 API 请求、Steam HTTP 限流熔断、离线索引与数据库/文件落盘的毫秒级瀑布流，一键导出诊断包 |
 
 ---
 
@@ -33,5 +35,6 @@
 ```powershell
 node source/app/scripts/build-planner.mjs portable
 node source/app/scripts/test-planner.mjs
+python -B source/tools/build_workshop_suite.py
 python -B -m unittest discover -s source/tools -p "test_*.py" -v
 ```
